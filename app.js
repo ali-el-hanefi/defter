@@ -46,6 +46,7 @@ window.onLocalChange = () => {
 /* gezinme */
 function go(id) { location.hash = id ? 'p=' + id : ''; document.body.classList.remove('nav'); }
 function route() {
+  if (location.hash.startsWith('#s=')) return location.reload();
   const id = location.hash.slice(3);
   let p = Store.pages[id];
   if (!p || p.deleted) p = Store.pages[ls.get('last')];
@@ -56,7 +57,7 @@ function show(p) {
   current = p || null;
   $('#page').hidden = !p;
   $('#empty').hidden = !!p;
-  $('#more').hidden = !p;
+  $('#more').hidden = $('#share').hidden = !p;
   if (p) {
     ls.set('last', p.id);
     for (let a = Store.pages[p.parent], n = 0; a && n < 50; a = Store.pages[a.parent], n++) openSet.add(a.id);
@@ -152,6 +153,7 @@ $('#selai').onclick = () => {
 };
 $('#menu').onclick = () => document.body.classList.toggle(innerWidth <= 720 ? 'nav' : 'wide');
 $('#scrim').onclick = () => document.body.classList.remove('nav');
+$('#share').onclick = () => Share.open(current);
 $('#more').onclick = () => Extras.pageMenu($('#more'));
 $('#newPage').onclick = () => Extras.newMenu($('#newPage'));
 $('#icon').onclick = () => openPop($('#icon'), ICONS.map(i => [i, () => { current.icon = i; $('#icon').textContent = i; Store.touch(current); drawCrumbs(); }]), 'icons');
@@ -251,6 +253,7 @@ document.addEventListener('visibilitychange', () => Sync.run());
 setInterval(() => { if (!document.hidden) Sync.run(); }, 60000);
 
 (async () => {
+  if (location.hash.startsWith('#s=')) { addEventListener('hashchange', () => location.reload()); return Share.view(); }
   await Store.open();
   if (!Store.live().length && !Object.keys(Store.pages).length && !Sync.signedIn) {
     // karşılama sayfası: düzenlenmedikçe Drive'a gönderilmez

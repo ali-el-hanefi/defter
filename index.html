@@ -23,8 +23,9 @@
 </div>
 
 <aside id="side">
-  <div class="side-head"><b>Defter</b><button id="newPage" title="Yeni sayfa (Ctrl+Alt+N)">＋ Sayfa</button></div>
+  <div class="side-head"><b>Defter</b><button id="newPage" title="Yeni sayfa (Ctrl+Alt+N)" aria-label="Yeni sayfa">✎</button></div>
   <button id="findSide" class="wide-btn opens">🔍 Ara <small>Ctrl+K</small></button>
+  <div class="side-label">Sayfalar</div>
   <nav id="tree"></nav>
   <div class="side-foot">
     <button id="trashBtn">🗑 Çöp</button>
@@ -43,6 +44,7 @@
     <button id="status" title="Eşitle"></button>
     <button id="find" aria-label="Ara" title="Ara">🔍</button>
     <button id="aiBtn" class="opens" aria-label="Yapay zekâ" title="Yapay zekâ">✨</button>
+    <button id="share">Paylaş</button>
     <button id="more" aria-label="Sayfa menüsü">⋯</button>
   </header>
   <article id="page">
@@ -71,6 +73,7 @@
 <script src="db.js"></script>
 <script src="extras.js"></script>
 <script src="ai.js"></script>
+<script src="share.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

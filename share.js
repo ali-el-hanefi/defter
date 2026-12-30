@@ -1,0 +1,74 @@
+'use strict';
+/* Salt okunur paylaşım bağlantısı: sayfa, bağlantının # sonrasına sıkıştırılır; sunucuya hiçbir şey gitmez */
+const Share = {
+  async pack(obj) {
+    const s = new Blob([JSON.stringify(obj)]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+    let bin = '';
+    for (const b of new Uint8Array(await new Response(s).arrayBuffer())) bin += String.fromCharCode(b);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  },
+  async unpack(str) {
+    const bytes = Uint8Array.from(atob(str.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    const s = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return JSON.parse(await new Response(s).text());
+  },
+  data(p) {
+    let omitted = 0;
+    const b = [];
+    for (const x of p.blocks) {
+      if (['image', 'file', 'sub', 'link', 'db'].includes(x.type)) { omitted++; continue; }
+      b.push({ type: x.type, html: x.html || '', indent: x.indent || 0, checked: !!x.checked, rows: x.rows });
+    }
+    if (p.db) {
+      const rows = Store.children(p.id);
+      b.push({ type: 'table', rows: [['Ad', ...p.db.props.map(c => c.name)].map(esc), ...rows.map(r => [r.title, ...p.db.props.map(c => String(r.props?.[c.id] ?? ''))].map(esc))] });
+    }
+    return { t: p.title, i: p.icon, b, omitted };
+  },
+  async open(p) {
+    const data = this.data(p);
+    const url = location.origin + location.pathname + '#s=' + await this.pack(data);
+    const tooLong = url.length > 60000;
+    const input = el('input', { value: tooLong ? '' : url, readOnly: true });
+    const copy = el('button', { className: 'primary', textContent: 'Bağlantıyı kopyala', onclick: async () => {
+      try { await navigator.clipboard.writeText(url); toast('Bağlantı kopyalandı'); }
+      catch { input.select(); toast('Seçili metni elle kopyalayın'); }
+      $('#dlg').close();
+    } });
+    const send = el('button', { textContent: 'Gönder…', onclick: () => navigator.share({ title: p.title, url }).catch(() => {}) });
+    sheet(el('h3', { textContent: 'Sayfayı paylaş' }),
+      el('p', { textContent: tooLong ? 'Bu sayfa bağlantıya sığmayacak kadar uzun. Dosya olarak gönderin.'
+        : 'Bağlantıyı alan herkes sayfayı okuyabilir, değiştiremez. Sayfanın şu anki hâlidir; sonradan yazdıklarınız yansımaz. Geri alınamaz.' }),
+      ...(tooLong ? [] : [input, el('div', {}, copy, ...(navigator.share ? [send] : []))]),
+      ...(data.omitted ? [el('p', { textContent: `${data.omitted} blok (görsel, dosya, alt sayfa vb.) bağlantıya girmez.` })] : []),
+      el('button', { className: 'line', textContent: '⤓ HTML dosyası olarak gönder (görseller dâhil)', onclick: () => Extras.share(p) }));
+  },
+  async view() {
+    const page = el('article', { id: 'shared' });
+    document.body.replaceChildren(page);
+    document.body.classList.add('view');
+    try {
+      const d = await this.unpack(location.hash.slice(3));
+      document.title = d.t || 'Defter';
+      page.append(el('small', { textContent: 'Paylaşılan sayfa (salt okunur). İçerik bağlantıyı gönderene aittir.' }),
+        el('div', { className: 'big', textContent: String(d.i || '📄').slice(0, 8) }),
+        el('h1', { dir: 'auto', textContent: d.t || 'Başlıksız' }));
+      let num = 0;
+      for (const b of d.b) {
+        num = b.type === 'num' ? num + 1 : 0;
+        const row = el('div', { className: 'row t-' + String(b.type).replace(/\W/g, '') + (b.checked ? ' done' : '') });
+        row.style.setProperty('--ind', Math.min(8, +b.indent || 0));
+        if (b.rows) row.append(el('div', { className: 'scroll' }, el('table', { className: 'grid' },
+          ...b.rows.map(r => el('tr', {}, ...r.map(c => el('td', { dir: 'auto', innerHTML: clean(c) })))))));
+        else if (b.type === 'hr') row.append(el('hr'));
+        else {
+          const mark = { bul: '•', num: num + '.', todo: b.checked ? '☑' : '☐', toggle: '▸' }[b.type];
+          if (mark) row.append(el('span', { className: 'mark', textContent: mark }));
+          row.append(el('div', { className: 'content', dir: 'auto', innerHTML: clean(b.html) }));
+        }
+        page.append(row);
+      }
+    } catch { page.replaceChildren(el('p', { textContent: 'Bu bağlantı bozuk veya eksik kopyalanmış.' })); }
+  }
+};
+window.Share = Share;
