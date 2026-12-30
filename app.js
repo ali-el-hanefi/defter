@@ -171,6 +171,7 @@ function deletePage(p) {
   });
 }
 function download(name, text) {
+  if (Native.android) return Native.save(new Blob([text], { type: /html$/.test(name) ? 'text/html' : 'text/markdown' }), name);
   const a = el('a', { href: URL.createObjectURL(new Blob([text], { type: 'text/markdown' })), download: name });
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -189,6 +190,16 @@ $('#fav').onclick = () => { current.fav = !current.fav; Store.touch(current); dr
 $('#addCover').onclick = () => UI.setCover({ key: Object.keys(UI.COVERS)[Math.floor(Math.random() * 6)] });
 $('#editCover').onclick = () => UI.coverMenu($('#editCover'));
 $('#addNote').onclick = () => Extras.comment();
+const hasFiles = e => current && !current.db && [...(e.dataTransfer?.types || [])].includes('Files');
+$('#page').addEventListener('dragover', e => { if (hasFiles(e)) { e.preventDefault(); $('#page').classList.add('dropping'); } });
+$('#page').addEventListener('dragleave', e => { if (!$('#page').contains(e.relatedTarget)) $('#page').classList.remove('dropping'); });
+$('#page').addEventListener('drop', e => {
+  $('#page').classList.remove('dropping');
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  const row = e.target.closest?.('#blocks > .row');
+  Blocks.drop([...e.dataTransfer.files], row && current.blocks.find(b => b.id === row.dataset.id));
+});
 $('#emptyNew').onclick = () => newPage();
 $('#find').onclick = $('#findSide').onclick = () => { document.body.classList.remove('nav'); Search.open(); };
 $('#aiBtn').onclick = () => AI.panel();
@@ -281,6 +292,7 @@ $('#account').onclick = async () => {
   if (!confirm(warn + 'Çıkış yapılıp bu cihazdaki kopya silinsin mi?')) return;
   if (Sync.running) await Sync.running;
   await Store.clear();
+  if (Native.on) Native.signOut();
   ['token', 'email', 'owner', 'last', 'skip', 'open', 'gemini', 'model', 'aiAll'].forEach(k => ls.set(k, null));
   location.hash = '';
   location.reload();

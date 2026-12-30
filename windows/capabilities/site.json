@@ -1,0 +1,8 @@
+{
+  "identifier": "site",
+  "description": "Yalnız Defter'in kendi adresi, yalnız dört komut",
+  "windows": ["main"],
+  "local": false,
+  "remote": { "urls": ["https://ali-el-hanefi.github.io/defter/*"] },
+  "permissions": ["allow-login", "allow-token", "allow-logout", "allow-open-url"]
+}

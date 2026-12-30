@@ -1,0 +1,7 @@
+<resources>
+  <style name="Defter" parent="android:Theme.Material.Light.NoActionBar">
+    <item name="android:windowBackground">@color/zemin</item><item name="android:statusBarColor">@color/zemin</item><item name="android:navigationBarColor">@color/zemin</item>
+    <item name="android:windowLightStatusBar">true</item><item name="android:colorAccent">#22634b</item>
+  </style>
+  <color name="zemin">#ffffff</color>
+</resources>

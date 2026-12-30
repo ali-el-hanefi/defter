@@ -1,9 +1,10 @@
 'use strict';
 /* Dosyalar: ayrı depoda durur, yalnız ekranda gerekince okunur (RAM için) */
+const MIME = { mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', ogg: 'audio/ogg', opus: 'audio/ogg', mp4: 'video/mp4', webm: 'video/webm', pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png' };
 const Files = {
   remote: new Map(), urls: new Map(),
   async add(file) {
-    if (file.size > 25e6) { toast('25 MB üstü dosya eklenemez'); return null; }
+    if (file.size > 300e6) { toast('300 MB üstü dosya eklenemez'); return null; }
     let blob = file;
     // büyük fotoğrafları küçült
     if (/^image\/(jpeg|png|webp)$/.test(file.type) && file.size > 400e3) {
@@ -16,7 +17,7 @@ const Files = {
     }
     const id = uid();
     await Store.req('files', 'readwrite', s => s.put({ id, blob, name: file.name, synced: false }));
-    return { fileId: id, name: file.name };
+    return { fileId: id, name: file.name, mime: file.type || MIME[file.name.split('.').pop().toLowerCase()] || '', size: blob.size };
   },
   async get(id) {
     const rec = await Store.req('files', 'readonly', s => s.get(id));
@@ -77,14 +78,49 @@ const Blocks = {
       Files.url(b.fileId).then(u => u ? img.src = u : img.alt = '🖼 Resim henüz indirilemedi').catch(() => {});
       return el('div', { className: 'media' }, img);
     },
-    file(b) {
-      const a = el('button', { className: 'sublink', textContent: '📎 ' + b.name, dir: 'auto' });
-      a.onclick = async () => {
-        const u = await Files.url(b.fileId);
-        if (!u) return toast('Dosya henüz indirilemedi');
-        el('a', { href: u, download: b.name }).click();
+file(b) {
+      const mime = b.mime || MIME[(b.name || '').split('.').pop().toLowerCase()] || '';
+      const missing = () => toast('Dosya henüz indirilemedi. İnternet varken tekrar dene.');
+      const save = async () => {
+        if (Native.android) { const blob = await Files.get(b.fileId).catch(() => null); return blob ? Native.save(blob, b.name) : missing(); }
+        const u = await Files.url(b.fileId).catch(() => null);
+        u ? el('a', { href: u, download: b.name }).click() : missing();
       };
-      return a;
+      const size = b.size ? (b.size < 1e6 ? Math.ceil(b.size / 1e3) + ' KB' : (b.size / 1e6).toFixed(1).replace('.', ',') + ' MB') : '';
+      const get = el('button', { className: 'get', title: 'İndir', onclick: save }, icon('download'));
+      get.setAttribute('aria-label', 'İndir');
+      const kind = /^audio\//.test(mime) ? 'audio' : /^video\//.test(mime) ? 'video' : mime === 'application/pdf' && !Native.android ? 'pdf' : '';
+      const box = el('div', { className: 'dosya' }, el('div', { className: 'dosya-ad' }, icon({ audio: 'volume-2', video: 'play', pdf: 'file-text' }[kind] || 'paperclip'), el('span', { dir: 'auto', textContent: b.name }), el('small', { textContent: size }), get));
+      if (kind === 'pdf') {
+        const show = el('button', { textContent: 'Görüntüle', onclick: async () => {
+          const u = await Files.url(b.fileId).catch(() => null);
+          u ? (box.append(el('iframe', { src: u, title: b.name })), show.remove()) : missing();
+        } });
+        get.before(show);
+      } else if (kind) {
+        const m = el(kind, { controls: true, preload: 'none' });
+        // dosya ancak oynatılınca açılır (RAM); kaldığı yer bu cihazda saklanır
+        const first = async e => {
+          if (m.src) return;
+          const u = await Files.url(b.fileId).catch(() => null);
+          if (!u) return missing();
+          m.src = u;
+          m.currentTime = (ls.get('ses') || {})[b.fileId] || 0;
+          if (e) m.play().catch(() => {});
+        };
+        const start = el('button', { className: 'oynat', onclick: async e => { await first(e); if (m.src) { start.remove(); box.append(m); } } }, icon('play'), kind === 'audio' ? 'Dinle' : 'İzle');
+        get.before(start);
+        m.onpause = () => { const all = ls.get('ses') || {}; all[b.fileId] = m.ended ? 0 : m.currentTime; ls.set('ses', all); };
+        if (kind === 'audio') {
+          const speed = el('button', { textContent: '1×', title: 'Hız', onclick: () => { const v = [1, 1.25, 1.5, 2, .75]; m.playbackRate = v[(v.indexOf(m.playbackRate) + 1) % v.length]; speed.textContent = String(m.playbackRate).replace('.', ',') + '×'; } });
+          get.before(speed);
+        }
+      }
+      return box;
+    },
+    toc(b, page) {
+      const list = page.blocks.filter(x => /^h[123]$/.test(x.type) && textOf(x.html));
+      return el('nav', { className: 'toc' }, ...(list.length ? list.map(x => { const a = el('button', { dir: 'auto', textContent: textOf(x.html), onclick: () => Editor.rowOf(x.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }); a.style.paddingInlineStart = 8 + (x.type[1] - 1) * 20 + 'px'; return a; }) : [el('small', { textContent: 'Başlık ekledikçe içindekiler burada oluşur.' })]));
     },
     sub: b => Blocks.pageLink(b),
     link: b => Blocks.pageLink(b),
@@ -127,6 +163,7 @@ const Blocks = {
     };
     const reset = () => { b.html = ''; Editor.redraw(b); Editor.save(); Editor.focus(b); };
     if (type === 'table') done({ rows: [['', '', ''], ['', '', ''], ['', '', '']] });
+    else if (type === 'toc') done({});
     else if (type === 'columns') done({ rows: [['', '']] });
     else if (type === 'db') done({ page: DB.create(Editor.page.id).id });
     else {
@@ -135,6 +172,17 @@ const Blocks = {
       if (type === 'link') pagePicker(Editor.rowOf(b.id), p => apply({ page: p.id }));
       else pickFile(type === 'image' ? 'image/*' : '', async f => { const x = await Files.add(f); if (x) apply(x); });
     }
+  },
+  // yapıştırılan veya bırakılan dosyalar
+  async drop(files, after) {
+    const page = Editor.page;
+    let at = after ? Editor.index(after) + 1 : page.blocks.length;
+    for (const f of files) {
+      const x = await Files.add(f);
+      if (!x || Editor.page !== page) return;
+      Editor.insert(at++, { id: uid(), type: /^image\//.test(f.type) ? 'image' : 'file', html: '', ...x });
+    }
+    Editor.save(); Sync.soon();
   },
   extraMenu(b, items) {
     const redo = () => { Editor.redraw(b); Editor.save(); };

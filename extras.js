@@ -163,6 +163,17 @@ const Extras = {
   /* Android'de "Paylaş → Defter" ile gelen içerik */
   start() {
     const q = new URLSearchParams(location.search);
+    // Android kabuğundan paylaşılan dosyalar
+    const shared = JSON.parse(q.get('dosyalar') || '[]').filter(f => /^\d+$/.test(f.id));
+    if (shared.length && Native.android) {
+      history.replaceState(null, '', location.pathname);
+      const p = Store.create(null, { title: q.get('title') || shared[0].name, icon: '📌' });
+      go(p.id); route();
+      (async () => {
+        for (const f of shared) { const blob = await (await fetch('__yerel/' + f.id)).blob(); await Blocks.drop([new File([blob], f.name, { type: f.type })]); }
+      })().catch(() => toast('Paylaşılan dosya alınamadı'));
+      return;
+    }
     const text = [q.get('text'), q.get('url')].filter(Boolean).join('\n');
     if (!text && !q.get('title')) return;
     history.replaceState(null, '', location.pathname);

@@ -16,7 +16,7 @@ const Share = {
     let omitted = 0;
     const b = [];
     for (const x of p.blocks) {
-      if (['image', 'file', 'sub', 'link', 'db'].includes(x.type)) { omitted++; continue; }
+      if (['image', 'file', 'sub', 'link', 'db', 'toc'].includes(x.type)) { omitted++; continue; }
       b.push({ type: x.type, html: x.html || '', indent: x.indent || 0, checked: !!x.checked, rows: x.rows });
     }
     if (p.db) {
@@ -31,15 +31,15 @@ const Share = {
     const tooLong = url.length > 60000;
     const input = el('input', { value: tooLong ? '' : url, readOnly: true });
     const copy = el('button', { className: 'primary', textContent: 'Bağlantıyı kopyala', onclick: async () => {
-      try { await navigator.clipboard.writeText(url); toast('Bağlantı kopyalandı'); }
+      try { if (Native.android) Native.android.copy(url); else await navigator.clipboard.writeText(url); toast('Bağlantı kopyalandı'); }
       catch { input.select(); toast('Seçili metni elle kopyalayın'); }
       $('#dlg').close();
     } });
-    const send = el('button', { textContent: 'Gönder…', onclick: () => navigator.share({ title: p.title, url }).catch(() => {}) });
+    const send = el('button', { textContent: 'Gönder…', onclick: () => Native.android ? Native.android.share(url) : navigator.share({ title: p.title, url }).catch(() => {}) });
     sheet(el('h3', { textContent: 'Sayfayı paylaş' }),
       el('p', { textContent: tooLong ? 'Bu sayfa bağlantıya sığmayacak kadar uzun. Dosya olarak gönderin.'
         : 'Bağlantıyı alan herkes sayfayı okuyabilir, değiştiremez. Sayfanın şu anki hâlidir; sonradan yazdıklarınız yansımaz. Geri alınamaz.' }),
-      ...(tooLong ? [] : [input, el('div', {}, copy, ...(navigator.share ? [send] : []))]),
+      ...(tooLong ? [] : [input, el('div', {}, copy, ...(navigator.share || Native.android ? [send] : []))]),
       ...(data.omitted ? [el('p', { textContent: `${data.omitted} blok (görsel, dosya, alt sayfa vb.) bağlantıya girmez.` })] : []),
       el('button', { className: 'line', textContent: '⤓ HTML dosyası olarak gönder (görseller dâhil)', onclick: () => Extras.share(p) }));
   },

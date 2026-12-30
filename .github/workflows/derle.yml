@@ -1,0 +1,43 @@
+name: Programları derle
+on:
+  push:
+    paths: ['windows/**', 'android/**', '.github/workflows/derle.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npx --yes @tauri-apps/cli@2 build
+        working-directory: windows
+        env:
+          DEFTER_CLIENT_ID: ${{ vars.DEFTER_CLIENT_ID }}
+          DEFTER_CLIENT_SECRET: ${{ secrets.DEFTER_CLIENT_SECRET }}
+      - name: Yayımla
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIR: ${{ secrets.DEFTER_CLIENT_SECRET }}
+        run: |
+          cp windows/target/release/bundle/nsis/*-setup.exe Defter-Kurulum.exe
+          if [ -z "$SIR" ]; then echo "Google anahtarı yok: yayımlanmadı"; exit 0; fi
+          gh release view v1.0.0 || gh release create v1.0.0 --title "Defter 1.0" --notes "Windows ve Android programları"
+          gh release upload v1.0.0 Defter-Kurulum.exe --clobber
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.10.2' }
+      - run: gradle --no-daemon assembleRelease
+        working-directory: android
+      - name: İmzasız apk'yı ayrı dala koy
+        run: |
+          mkdir ../cikti && cp android/app/build/outputs/apk/release/*unsigned.apk ../cikti/imzasiz.apk
+          cd ../cikti && git init -q -b derleme && git add . && git -c user.name=derleme -c user.email=derleme@users.noreply.github.com commit -qm "imzasız apk"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" derleme

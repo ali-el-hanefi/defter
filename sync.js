@@ -8,6 +8,7 @@ const Sync = {
   get signedIn() { return !!ls.get('email'); },
 
   loadGoogle() {
+    if (Native.on) return Promise.resolve();
     return this.gsi ||= new Promise((ok, no) => {
       if (window.google?.accounts) return ok();
       const s = el('script', { src: 'https://accounts.google.com/gsi/client' });
@@ -18,6 +19,19 @@ const Sync = {
   },
   // Açılır pencere engellenmesin diye kütüphane tıklamadan önce yüklenir
   async login() {
+    if (Native.on) await Native.sign(true);
+    else await this.web();
+    const me = await (await this.api('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)')).json();
+    const email = me.user.emailAddress;
+    if (ls.get('owner') && ls.get('owner') !== email) {
+      ls.set('token', null);
+      if (Native.on) Native.signOut();
+      throw new Error(`Bu cihazdaki notlar ${ls.get('owner')} hesabına ait. Önce o hesaptan çıkış yap.`);
+    }
+    ls.set('email', email);
+    ls.set('owner', email);
+  },
+  async web() {
     if (!this.clientId) throw new Error('İstemci Kimliği gerekli');
     await this.loadGoogle();
     await new Promise((ok, no) => {
@@ -35,14 +49,6 @@ const Sync = {
         error_callback: e => no(new Error(e.type || 'Giriş penceresi kapandı'))
       }).requestAccessToken({ prompt: '' });
     });
-    const me = await (await this.api('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)')).json();
-    const email = me.user.emailAddress;
-    if (ls.get('owner') && ls.get('owner') !== email) {
-      ls.set('token', null);
-      throw new Error(`Bu cihazdaki notlar ${ls.get('owner')} hesabına ait. Önce o hesaptan çıkış yap.`);
-    }
-    ls.set('email', email);
-    ls.set('owner', email);
   },
   async api(url, opt = {}) {
     const token = this.token;
@@ -96,11 +102,12 @@ const Sync = {
     if (this.running) { this.again = true; return this.running; }
     if (!this.signedIn) { setStatus('local'); return Promise.resolve(); }
     if (!navigator.onLine) { setStatus('offline'); return Promise.resolve(); }
-    if (!this.token) { setStatus('auth'); return Promise.resolve(); }
+    if (!this.token && !Native.on) { setStatus('auth'); return Promise.resolve(); }
     return this.running = (async () => {
       setStatus('busy');
       let changed = false;
       try {
+        if (!this.token) await Native.sign(false).catch(() => { throw Object.assign(new Error('oturum'), { auth: true }); });
         const remote = await this.list();
         const seen = new Set();
         Files.remote = new Map(remote.filter(f => f.name.startsWith('blob-')).map(f => [f.name.slice(5), f.id]));
@@ -120,7 +127,12 @@ const Sync = {
             changed = true;
           }
           if (local?.dirty) Store.write(Object.assign(local, { fileId: f.id, rev: f.md5Checksum }));
-          else { Store.write({ ...data, fileId: f.id, rev: f.md5Checksum, dirty: false }); changed = true; }
+          else if (typeof data.md === 'string') {
+            // köprüden gelen rapor: her cihazda aynı kimliklerle bloklara çevrilir
+            const { md, ...page } = data;
+            page.blocks = [...page.blocks, ...fromMarkdown(md)].map((b, i) => ({ ...b, id: id + '-' + i }));
+            Store.touch({ ...page, fileId: f.id, rev: f.md5Checksum }); changed = true;
+          } else { Store.write({ ...data, fileId: f.id, rev: f.md5Checksum, dirty: false }); changed = true; }
         }
         for (const p of Object.values(Store.pages)) {
           if (p.fileId && !seen.has(p.id)) { delete p.fileId; delete p.rev; p.dirty = true; }

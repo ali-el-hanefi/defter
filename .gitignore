@@ -1,0 +1,6 @@
+windows/target/
+windows/gen/
+android/**/build/
+android/.gradle/
+*.keystore
+*.p12

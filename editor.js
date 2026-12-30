@@ -5,7 +5,8 @@ const TYPES = [
   ['bul', 'Madde listesi', 'list', 'İşaretli liste'], ['num', 'Numaralı liste', 'list-ordered', 'Sıralı liste'], ['todo', 'Yapılacak', 'list-todo', 'Tiklenebilir iş'],
   ['quote', 'Alıntı', 'quote', 'İbare veya söz'], ['callout', 'Not kutusu', 'lightbulb', 'Öne çıkan not'], ['code', 'Kod', 'code', 'Kod parçası'],
   ['toggle', 'Açılır liste', 'circle-chevron-down', 'İçini gizler, açınca gösterir'], ['table', 'Tablo', 'table-2', 'Basit tablo'], ['columns', 'Sütunlar', 'columns-2', 'Yan yana metin'],
-  ['image', 'Resim', 'image', 'Cihazından yükle'], ['file', 'Dosya', 'paperclip', 'Her tür dosya, en çok 25 MB'], ['link', 'Sayfa bağlantısı', 'arrow-up-right', 'Var olan bir sayfaya git'],
+  ['image', 'Resim', 'image', 'Cihazından yükle'], ['file', 'Dosya', 'paperclip', 'Ses, video, PDF veya başka dosya'], ['link', 'Sayfa bağlantısı', 'arrow-up-right', 'Var olan bir sayfaya git'],
+  ['toc', 'İçindekiler', 'list', 'Başlıklardan oluşan dizin'],
   ['hr', 'Ayırıcı', 'minus', 'Bölümleri ayıran çizgi'], ['sub', 'Alt sayfa', 'file-text', 'Bu sayfanın içinde yeni sayfa'], ['db', 'Veritabanı', 'square-kanban', 'Tablo, pano ve takvim']
 ];
 const TEXT = ['p', 'h1', 'h2', 'h3', 'bul', 'num', 'todo', 'quote', 'callout', 'code', 'toggle'];
@@ -293,6 +294,7 @@ const Editor = {
   },
   paste(e, b, c) {
     e.preventDefault();
+    if (e.clipboardData.files.length && !e.clipboardData.getData('text/plain')) return Blocks.drop([...e.clipboardData.files], b);
     const text = e.clipboardData.getData('text/plain').replace(/\r/g, '');
     if (!text.includes('\n') || b.type === 'code') { document.execCommand('insertText', false, text); return; }
     const { before, after } = this.sides(c);
