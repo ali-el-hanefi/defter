@@ -25,6 +25,7 @@ const AI = {
 
   async setup() {
     sheet(el('h3', { textContent: 'Gemini bağlantısı' }),
+      el('button', { className: 'primary', textContent: 'Anahtar sayfasını aç', onclick: () => window.open('https://aistudio.google.com/apikey', '_blank', 'noopener') }),
       el('p', { textContent: 'aistudio.google.com/apikey adresinden ücretsiz anahtar al ve buraya yapıştır. Ücretsiz kullanımda Google, gönderdiğin metni ürün geliştirmek için kullanabilir ve insanlar okuyabilir. Gizli ya da yayımlanmamış metin gönderme.' }),
       ...(() => {
         const key = el('input', { type: 'password', value: this.key, placeholder: 'API anahtarı', autocomplete: 'off' });

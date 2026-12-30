@@ -90,7 +90,8 @@ const UI = {
       ['Dokununca titreşim', () => { ls.set('haptic', !h); this.buzz([10, 40, 10]); }, { icon: 'hash', on: h }],
       ['⚙ Gemini ayarları', () => AI.setup()],
       '-',
-      ['⤓ İçe aktar', () => $('#importBtn').click()],
+      ['Notion\'dan aktar (.zip)', () => Notion.pick(), { icon: 'download' }],
+      ['⤓ Markdown içe aktar', () => $('#importBtn').click()],
       ['⤒ Yedek al', () => $('#exportBtn').click()],
       '-',
       [Sync.signedIn ? '⎋ Çıkış yap' : 'Google ile giriş yap', () => $('#account').click(), Sync.signedIn ? { note: ls.get('email') || '' } : { icon: 'cloud' }]
