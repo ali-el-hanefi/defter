@@ -14,7 +14,7 @@ jobs:
       - run: npx --yes @tauri-apps/cli@2 build
         working-directory: windows
         env:
-          DEFTER_CLIENT_ID: ${{ vars.DEFTER_CLIENT_ID }}
+          DEFTER_CLIENT_ID: 562408116384-glbi4abq0gcv7lka6p0hg3nfpd32u7o9.apps.googleusercontent.com
           DEFTER_CLIENT_SECRET: ${{ secrets.DEFTER_CLIENT_SECRET }}
       - name: Yayımla
         shell: bash
