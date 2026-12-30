@@ -67,7 +67,7 @@ const DB = {
     draw();
     return box;
   },
-  open: r => el('button', { className: 'open', textContent: '↗', title: 'Kaydı aç', onclick: () => go(r.id) }),
+  open: r => el('button', { className: 'ac', textContent: '↗', title: 'Kaydı aç', onclick: () => go(r.id) }),
   name(r) {
     const i = el('input', { value: r.title, placeholder: 'Başlıksız', dir: 'auto' });
     i.onchange = () => { r.title = i.value; Store.touch(r); };

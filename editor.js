@@ -67,6 +67,14 @@ const Editor = {
   selected: new Set(),
   // kapalı açılır listenin altındaki girintili satırlar gizlenir
   visibility() {
+    // yan yana satırlar: aynı gruptaki ardışık satırlar eni paylaşır
+    const all = this.page.blocks;
+    for (let i = 0; i < all.length;) {
+      let j = i + 1;
+      if (all[i].g) while (j < all.length && all[j].g === all[i].g) j++;
+      for (let k = i; k < j; k++) { const row = this.rowOf(all[k].id); if (row) { row.style.setProperty('--w', 100 / (j - i) + '%'); row.classList.toggle('yanli', j - i > 1); } }
+      i = j;
+    }
     let limit = null;
     for (const b of this.page.blocks) {
       const d = b.indent || 0;
@@ -100,6 +108,9 @@ const Editor = {
   save() { Store.touch(this.page); },
   redraw(b) { this.rowOf(b.id).replaceWith(this.row(b)); this.number(); },
   insert(at, b) {
+    // yan yana duran satırların arasına giren yeni satır grubun altına iner
+    const list = this.page.blocks;
+    if (!b.g) while (at > 0 && list[at]?.g && list[at - 1].g === list[at].g) at++;
     this.page.blocks.splice(at, 0, b);
     const next = this.page.blocks[at + 1];
     $('#blocks').insertBefore(this.row(b), next ? this.rowOf(next.id) : null);
@@ -260,13 +271,25 @@ const Editor = {
       items[i].scrollIntoView({ block: 'nearest' });
       return;
     }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+      const s = getSelection();
+      if (!c.textContent || s.toString().trim().length >= c.innerText.trim().length) { e.preventDefault(); e.stopPropagation(); return Multi.all(); }
+      return;
+    }
     if (e.key === 'Tab') { e.preventDefault(); this.indent(b, e.shiftKey ? -1 : 1); }
     else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); this.move(b, e.key === 'ArrowUp' ? -1 : 1); }
     else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       const caret = getSelection().getRangeAt(0).getBoundingClientRect(), box = c.getBoundingClientRect();
       const up = e.key === 'ArrowUp';
       const edge = !caret.height || (up ? caret.top - box.top < caret.height : box.bottom - caret.bottom < caret.height);
-      const n = edge && !e.shiftKey && this.neighbor(b, up ? -1 : 1);
+      if (e.shiftKey) {
+        const f = getSelection(), q = document.createRange();
+        q.setStart(f.focusNode, f.focusOffset);
+        const spot = q.getBoundingClientRect(), last = !spot.height || (up ? spot.top - box.top < spot.height : box.bottom - spot.bottom < spot.height);
+        if (last && Multi.extend(up ? -1 : 1)) e.preventDefault();
+        return;
+      }
+      const n = edge && this.neighbor(b, up ? -1 : 1);
       if (n) { e.preventDefault(); this.focus(n, up ? 'end' : 'start'); }
     } else if (e.key === 'Delete' && getSelection().isCollapsed && !this.sides(c).after) {
       const n = this.page.blocks[this.index(b) + 1];
@@ -295,10 +318,32 @@ const Editor = {
   paste(e, b, c) {
     e.preventDefault();
     if (e.clipboardData.files.length && !e.clipboardData.getData('text/plain')) return Blocks.drop([...e.clipboardData.files], b);
-    const text = e.clipboardData.getData('text/plain').replace(/\r/g, '');
+const own = e.clipboardData.getData('application/x-defter');
+    if (own && b.type !== 'code') {
+      try {
+        const list = JSON.parse(own).map(x => ({ ...x, id: uid(), g: undefined, type: x.type === 'sub' ? 'link' : x.type, html: clean(x.html || '') }));
+        if (list.length > 1 || !isText(list[0])) return this.pasteBlocks(b, c, list);
+      } catch {}
+    }
+    const text = e.clipboardData.getData('text/plain').replace(/\r/g, '').replace(/[\u2028\u2029\f\v]/g, '\n');
     if (!text.includes('\n') || b.type === 'code') { document.execCommand('insertText', false, text); return; }
+    const raw = text.replace(/\n+$/, ''), w = Wrap.text(raw);
+    const page = this.page, before = structuredClone(page.blocks), at = this.index(b), caret = textOf(this.sides(c).before).replace(/\n/g, '').length;
+    const one = w.text.split('\n').filter(l => l.trim());
+    // tek paragrafa indiyse satır içine, olduğu yere yazılır
+    if (one.length === 1 && !Wrap.mark.test(one[0])) document.execCommand('insertText', false, one[0].trim());
+    else this.pasteBlocks(b, c, fromMarkdown(w.text));
+    if (w.joined) toast(`${w.joined} satır sonu birleştirildi`, 'Ayrı satır yap', () => {
+      if (this.page !== page) return;
+      page.blocks = before;
+      this.render(page);
+      const x = page.blocks[at], cc = this.rowOf(x.id).querySelector('.content');
+      this.focus(x, caret);
+      this.pasteBlocks(x, cc, fromMarkdown(raw));
+    });
+  },
+  pasteBlocks(b, c, parsed) {
     const { before, after } = this.sides(c);
-    const parsed = fromMarkdown(text.replace(/\n+$/, ''));
     if (!parsed.length) return;
     b.html = before;
     let at = this.index(b) + 1;
@@ -317,12 +362,25 @@ const Editor = {
       page.blocks = before; Store.touch(page); if (this.page === page) this.render(page);
     });
   },
+  // b satırını t'nin sağına (after) veya soluna koyar
+  beside(b, t, after) {
+    const all = this.page.blocks, g = t.g || uid();
+    if (b === t || all.filter(x => x.g === g && x !== b).length >= 4) return toast('Bir sırada en çok dört öge olabilir');
+    if ([b, t].some(x => x.type === 'toggle')) return toast('Açılır liste yan yana konamaz');
+    all.splice(all.indexOf(b), 1);
+    t.g = b.g = g;
+    b.indent = t.indent || 0;
+    all.splice(all.indexOf(t) + (after ? 1 : 0), 0, b);
+    this.render(this.page); this.save(); UI.buzz(10);
+  },
   blockMenu(b, anchor) {
     const items = [
       ['↑ Yukarı taşı', () => this.move(b, -1)],
       ['↓ Aşağı taşı', () => this.move(b, 1)],
       ['→ Girintile', () => this.indent(b, 1)],
       ['← Girintiyi azalt', () => this.indent(b, -1)],
+      ...(this.index(b) > 0 ? [['Üsttekinin yanına al', () => this.beside(b, this.page.blocks[this.index(b) - 1], true), { icon: 'columns-2' }]] : []),
+      ...(b.g ? [['Kendi satırına al', () => { delete b.g; this.render(this.page); this.save(); }, { icon: 'list' }]] : []),
       ['＋ Altına satır', () => this.after(b, 'p')],
       '-',
       ['☑ Seç', () => Blocks.toggleSelect(b)],

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; connect-src 'self' ipc: http://ipc.localhost https://www.googleapis.com https://generativelanguage.googleapis.com https://accounts.google.com; frame-src blob: https://accounts.google.com; media-src blob:; style-src 'self' 'unsafe-inline' https://accounts.google.com; img-src 'self' data: blob:; font-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; connect-src 'self' ipc: http://ipc.localhost https://www.googleapis.com https://generativelanguage.googleapis.com https://accounts.google.com; frame-src 'self' blob: https://accounts.google.com; media-src blob:; style-src 'self' 'unsafe-inline' https://accounts.google.com; img-src 'self' data: blob:; font-src 'self'">
 <meta name="theme-color" content="#1f2421">
 <title>Defter</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -48,6 +48,7 @@
     <button id="fav" aria-label="Sık kullanılanlara ekle" title="Sık kullanılanlara ekle"></button>
     <button id="find" aria-label="Ara" title="Ara"></button>
     <button id="aiBtn" class="opens" aria-label="Yapay zekâ" title="Yapay zekâ (Ctrl+J)"></button>
+    <button id="yanKapat" aria-label="Yandaki sayfayı kapat" title="Kapat"></button>
     <button id="more" aria-label="Sayfa menüsü" title="Sayfa menüsü"></button>
   </header>
   <article id="page">
@@ -65,6 +66,8 @@
   </article>
   <div id="empty" hidden><p>Henüz sayfa yok.</p><button class="primary" id="emptyNew">İlk sayfayı oluştur</button></div>
 </main>
+<section id="yan" hidden><div class="tutamac" title="Genişliği ayarla"></div></section>
+<div id="birak" hidden>Yanda açmak için buraya bırak</div>
 <aside id="ai" hidden></aside>
 <div id="fmt" hidden><button id="selai" class="opens">✨ Yapay zekâ</button></div>
 
@@ -84,6 +87,8 @@
 <script src="ai.js"></script>
 <script src="notion.js"></script>
 <script src="share.js"></script>
+<script src="multi.js"></script>
+<script src="yan.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

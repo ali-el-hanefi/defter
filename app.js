@@ -65,13 +65,15 @@ function route() {
   show(p);
 }
 function show(p) {
+  Multi.stop();
+  if (current && current !== p && current.id !== p?.id) AI.autoIcon(current);
   const fresh = p && p !== current && p.id !== current?.id;
   current = p || null;
   $('#page').hidden = !p;
   $('#empty').hidden = !!p;
   $('#more').hidden = $('#share').hidden = $('#fav').hidden = !p;
   if (p) {
-    ls.set('last', p.id);
+    if (!YAN) ls.set('last', p.id);
     for (let a = Store.pages[p.parent], n = 0; a && n < 50; a = Store.pages[a.parent], n++) openSet.add(a.id);
     $('#title').textContent = p.title;
     UI.page(p);
@@ -104,7 +106,8 @@ function drawFav() { $('#fav').replaceChildren(icon('star')); $('#fav').classLis
 let treeTimer, justOpened = null, treeMax = 120;
 function drawTreeSoon() { clearTimeout(treeTimer); treeTimer = setTimeout(drawTree, 250); }
 function item(p, depth, hasKids) {
-  const row = el('div', { className: 'item' + (p === current ? ' on' : '') });
+  const row = el('div', { className: 'item' + (p === current ? ' on' : ''), draggable: true });
+  row.dataset.id = p.id;
   row.style.paddingLeft = depth * 14 + 4 + 'px';
   const tw = el('button', { className: 'tw', textContent: hasKids ? '▸' : '' });
   tw.classList.toggle('open', hasKids && openSet.has(p.id));
@@ -116,6 +119,7 @@ function item(p, depth, hasKids) {
   const dots = el('button', { className: 'add dots opens', title: 'Diğer' });
   dots.onclick = () => openPop(dots, [
     [p.fav ? '★ Sık kullanılanlardan çıkar' : '★ Sık kullanılanlara ekle', () => { p.fav = !p.fav; Store.touch(p); drawTree(); drawFav(); }],
+    ['Yanda aç', () => Split.open(p.id), { icon: 'columns-2', note: 'Alt+tık' }],
     ['⧉ Çoğalt', () => go(Extras.copyTree(p, p.parent, { title: p.title + ' (kopya)' }).id)],
     '-', ['🗑 Sil', () => deletePage(p)]
   ]);
@@ -178,7 +182,7 @@ function download(name, text) {
 }
 
 for (const [id, name, text] of [['newPage', 'square-pen'], ['findSide', 'search', 'Ara'], ['aiSide', 'sparkles', 'Yapay zekâ'], ['trashBtn', 'trash-2', 'Çöp'], ['setBtn', 'settings', 'Ayarlar'],
-  ['menu', 'panel-left'], ['find', 'search'], ['aiBtn', 'sparkles'], ['more', 'ellipsis'], ['addIcon', 'smile-plus', 'Simge ekle'], ['addCover', 'image', 'Kapak ekle'], ['addNote', 'message-square', 'Yorum ekle']])
+  ['menu', 'panel-left'], ['find', 'search'], ['aiBtn', 'sparkles'], ['more', 'ellipsis'], ['yanKapat', 'x'], ['addIcon', 'smile-plus', 'Simge ekle'], ['addCover', 'image', 'Kapak ekle'], ['addNote', 'message-square', 'Yorum ekle']])
   $('#' + id).replaceChildren(icon(name), ...(text ? [text] : []));
 $('#findSide').append(el('small', { textContent: 'Ctrl+K' }));
 $('#aiSide').append(el('small', { textContent: 'Ctrl+J' }));
@@ -186,6 +190,7 @@ $('#selai').replaceChildren(icon('sparkles'), 'Yapay zekâ');
 UI.format();
 $('#aiSide').onclick = () => { document.body.classList.remove('nav'); AI.panel(); };
 $('#setBtn').onclick = () => UI.settings($('#setBtn'));
+$('#yanKapat').onclick = () => Split.close();
 $('#fav').onclick = () => { current.fav = !current.fav; Store.touch(current); drawFav(); drawTree(); UI.buzz(); };
 $('#addCover').onclick = () => UI.setCover({ key: Object.keys(UI.COVERS)[Math.floor(Math.random() * 6)] });
 $('#editCover').onclick = () => UI.coverMenu($('#editCover'));
@@ -205,6 +210,7 @@ $('#find').onclick = $('#findSide').onclick = () => { document.body.classList.re
 $('#aiBtn').onclick = () => AI.panel();
 $('#selai').onpointerdown = e => e.preventDefault();
 $('#selai').onclick = () => {
+  if (Multi.on) { const list = Multi.blocks(); Multi.stop(); $('#fmt').hidden = true; return AI.menu($('#aiBtn'), list); }
   const range = getSelection().getRangeAt(0).cloneRange();
   const id = elementOf(range.startContainer).closest('.row').dataset.id;
   $('#fmt').hidden = true;
@@ -215,7 +221,9 @@ $('#scrim').onclick = () => document.body.classList.remove('nav');
 $('#share').onclick = () => Share.open(current);
 $('#more').onclick = () => Extras.pageMenu($('#more'));
 $('#newPage').onclick = () => Extras.newMenu($('#newPage'));
-const pickIcon = a => openPop(a, [...ICONS, '✕'].map(i => [i, () => { current.icon = i === '✕' ? (current.db ? '🗃' : '📄') : i; Store.touch(current); UI.page(current); drawCrumbs(); drawTree(); }]), 'icons');
+const pickIcon = a => openPop(a, [...ICONS, '✨', '✕'].map(i => [i, () => {
+  if (i === '✨') return AI.icons([current]);
+  current.icon = i === '✕' ? (current.db ? '🗃' : '📄') : i; Store.touch(current); UI.page(current); drawCrumbs(); drawTree(); }]), 'icons');
 $('#icon').onclick = () => pickIcon($('#icon'));
 $('#addIcon').onclick = () => pickIcon($('#addIcon'));
 const title = $('#title');
@@ -292,6 +300,7 @@ $('#account').onclick = async () => {
   if (!confirm(warn + 'Çıkış yapılıp bu cihazdaki kopya silinsin mi?')) return;
   if (Sync.running) await Sync.running;
   await Store.clear();
+  Bus?.postMessage('sil');
   if (Native.on) Native.signOut();
   ['token', 'email', 'owner', 'last', 'skip', 'open', 'gemini', 'model', 'aiAll'].forEach(k => ls.set(k, null));
   location.hash = '';
@@ -310,9 +319,9 @@ document.addEventListener('pointerdown', e => { if (!e.target.closest('#pop, .ha
 addEventListener('hashchange', route);
 addEventListener('online', () => Sync.run());
 addEventListener('offline', () => setStatus('offline'));
-addEventListener('focus', () => Sync.run());
+if (!YAN) addEventListener('focus', () => Sync.run());
 document.addEventListener('visibilitychange', () => Sync.run());
-setInterval(() => { if (!document.hidden) Sync.run(); }, 60000);
+setInterval(() => { if (!YAN && !document.hidden) Sync.run(); }, 60000);
 
 (async () => {
   if (location.hash.startsWith('#s=')) { addEventListener('hashchange', () => location.reload()); return Share.view(); }
@@ -323,6 +332,7 @@ setInterval(() => { if (!document.hidden) Sync.run(); }, 60000);
       "Boş bir satırda **/** yazınca blok menüsü açılır.\n## Kısayollar\n- # ve boşluk: başlık\n- - ve boşluk: madde\n- [] ve boşluk: yapılacak\n- > ve boşluk: alıntı\n- [ ] Beni işaretle\n> العلم صيد والكتابة قيد") });
   }
   route();
+  if (YAN) return setStatus(Sync.signedIn ? 'ok' : 'local');
   setStatus(!Sync.signedIn ? 'local' : Sync.token ? 'ok' : 'auth');
   if (!Sync.signedIn && !ls.get('skip')) showGate();
   else if (Sync.signedIn) { Sync.loadGoogle().catch(() => {}); Sync.run(); }

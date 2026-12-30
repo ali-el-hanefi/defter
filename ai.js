@@ -217,6 +217,40 @@ const AI = {
     log.append(el('p', { textContent: 'Açık sayfa hakkında soru sorabilirsin. Satır işlemleri için boş satırda boşluğa bas.' }));
   },
 
+  /* sayfa simgeleri: Google'a yalnız başlıklar gider, içerik gitmez */
+  isEmoji: s => typeof s === 'string' && s.length <= 14 && /^(\p{Extended_Pictographic}|\p{Regional_Indicator})/u.test(s.trim()) && !/[\p{L}\p{N}]/u.test(s),
+  async icons(pages, quiet) {
+    if (!this.key) return quiet ? 0 : (this.setup(), 0);
+    const list = pages.filter(p => p && !p.deleted && p.title?.trim()), before = list.map(p => [p.id, p.icon]);
+    if (!list.length) return quiet ? 0 : (toast('Başlığı olan sayfa yok'), 0);
+    if (!quiet) toast(list.length > 1 ? `${list.length} sayfaya simge seçiliyor…` : 'Simge seçiliyor…');
+    let done = 0, i = 0;
+    try {
+      for (; i < list.length; i += 50) {
+        const part = list.slice(i, i + 50);
+        const out = await this.one('Aşağıdaki not sayfalarının her birine başlığına en uygun tek bir emoji seç. Benzer başlıklara farklı emojiler vermeye çalış. Dinî konularda vakarlı ol, yüz ifadesi kullanma. ' +
+          'Yalnız JSON dizi döndür: her sayfa için sırayla bir emoji metni, toplam ' + part.length + ' öge.\n' + JSON.stringify(part.map(p => Store.pages[p.parent] ? `${p.title} (üst sayfa: ${Store.pages[p.parent].title})` : p.title)));
+        const got = JSON.parse(out.slice(out.indexOf('['), out.lastIndexOf(']') + 1));
+        part.forEach((p, k) => {
+          const now = Store.pages[p.id];
+          if (!now || !this.isEmoji(got[k])) return;
+          now.icon = got[k].trim(); Store.touch(now); done++;
+        });
+        drawTree();
+        if (current) { UI.page(current); drawCrumbs(); }
+      }
+    } catch (e) { if (!quiet) toast((done ? done + ' sayfaya kondu, sonra durdu: ' : 'Simge seçilemedi: ') + e.message); return done; }
+    if (!quiet) toast(`${done} sayfaya simge kondu`, 'Geri al', () => { before.forEach(([id, ic]) => { const p = Store.pages[id]; if (p) { p.icon = ic; Store.touch(p); } }); redraw(); });
+    return done;
+  },
+  born: Date.now(), tried: new Set(),
+  // bu oturumda açılan yeni sayfadan çıkılınca
+  autoIcon(p) {
+    if (!this.key || ls.get('autoIcon') === false || YAN || p.created < this.born || UI.hasIcon(p) || p.deleted || this.tried.has(p.id) || !p.title?.trim()) return;
+    this.tried.add(p.id);
+    this.icons([p], true);
+  },
+
   /* veritabanı sütununu doldur (Notion'daki "AI autofill") */
   async fill(p, prop, draw) {
     if (!this.key) return this.setup();
@@ -294,6 +328,15 @@ const elementOf = n => n.nodeType === 1 ? n : n.parentElement;
 /* metin seçince beliren ✨ düğmesi */
 document.addEventListener('selectionchange', () => {
   const s = getSelection(), btn = $('#fmt');
+  $('#birlestir').hidden = !Multi.on;
+  if (Multi.on) {
+    if (s.isCollapsed || !s.rangeCount) return btn.hidden = true;
+    const q = s.getRangeAt(0).getBoundingClientRect();
+    btn.hidden = false;
+    btn.style.left = Math.max(8, Math.min(q.left + 24, innerWidth - btn.offsetWidth - 8)) + 'px';
+    btn.style.top = (q.top > 100 ? q.top - 46 : Math.min(q.bottom + 10, innerHeight - 52)) + 'px';
+    return;
+  }
   const node = s.rangeCount && !s.isCollapsed && s.getRangeAt(0).startContainer;
   const host = node && elementOf(node).closest('#blocks .content, #blocks td');
   if (!host || !host.contains(s.getRangeAt(0).endContainer)) return btn.hidden = true;

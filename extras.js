@@ -140,6 +140,7 @@ const Extras = {
       ['Geniş sayfa', set('full', !p.full), { icon: 'maximize-2', on: !!p.full }],
       '-',
       ['＋ Alt sayfa', () => newPage(p.id)],
+      ['Bölünmüş satırları birleştir', () => Wrap.page(), { icon: 'list' }],
       ['⧉ Sayfayı çoğalt', () => go(this.copyTree(p, p.parent, { title: p.title + ' (kopya)' }).id)],
       ['↪ Taşı', () => pagePicker(anchor, t => { p.parent = t.id; Store.touch(p); redraw(); }, t => !subtree(p).includes(t) && !t.db)],
       ['⇱ En üste taşı', () => { p.parent = null; Store.touch(p); redraw(); }],

@@ -219,8 +219,8 @@ file(b) {
     h.onpointerdown = e => {
       if (e.button) return;
       const y0 = e.clientY;
-      let drag = false, target = null, after = false;
-      const clearMark = () => target?.classList.remove('drop-before', 'drop-after');
+      let drag = false, target = null, after = false, side = 0;
+      const clearMark = () => target?.classList.remove('drop-before', 'drop-after', 'drop-left', 'drop-right');
       h.setPointerCapture(e.pointerId);
       h.onpointermove = m => {
         if (!drag && Math.abs(m.clientY - y0) < 8) return;
@@ -230,10 +230,15 @@ file(b) {
         if (m.clientY < box.top + 50) $('#page').scrollTop -= 14;
         if (m.clientY > box.bottom - 50) $('#page').scrollTop += 14;
         clearMark();
-        target = [...document.querySelectorAll('#blocks > .row:not([hidden])')].find(r => m.clientY < r.getBoundingClientRect().bottom) || $('#blocks').lastElementChild;
+        const rows = [...document.querySelectorAll('#blocks > .row:not([hidden])')];
+        const low = rows.find(r => m.clientY < r.getBoundingClientRect().bottom) || $('#blocks').lastElementChild, top = low.getBoundingClientRect().top;
+        target = rows.find(r => { const q = r.getBoundingClientRect(); return Math.abs(q.top - top) < 4 && m.clientX >= q.left && m.clientX <= q.right && m.clientY < q.bottom; }) || low;
         const t = target.getBoundingClientRect();
         after = m.clientY > t.top + t.height / 2;
-        target.classList.add(after ? 'drop-after' : 'drop-before');
+        // sağ veya sol kenara gelince yan yana koyar
+        const x = (m.clientX - t.left) / t.width;
+        side = innerWidth < 560 || target.dataset.id === b.id || Editor.group(b).length > 1 ? 0 : x > .72 && m.clientX < t.right + 60 ? 1 : x < .1 && target.classList.contains('yanli') ? -1 : 0;
+        target.classList.add(side ? (side > 0 ? 'drop-right' : 'drop-left') : after ? 'drop-after' : 'drop-before');
       };
       h.onpointerup = h.onpointercancel = u => {
         h.onpointermove = h.onpointerup = h.onpointercancel = null;
@@ -241,7 +246,13 @@ file(b) {
         if (!drag) { if (u.type === 'pointerup') (u.ctrlKey || u.shiftKey || Editor.selected.size) ? Blocks.toggleSelect(b) : Editor.blockMenu(b, h); return; }
         const all = Editor.page.blocks, g = Editor.group(b), t = all.find(x => x.id === target?.dataset.id);
         if (!t || g.includes(t) || u.type !== 'pointerup') return;
+        if (side) return Editor.beside(b, t, side > 0);
+        delete b.g;
+        if (t.g) after = true;
         all.splice(all.indexOf(b), g.length);
+        let end = t;
+        if (t.g) while (all[all.indexOf(end) + 1]?.g === t.g) end = all[all.indexOf(end) + 1];
+        if (t.g) { all.splice(all.indexOf(end) + 1, 0, ...g); Editor.render(Editor.page); Editor.save(); return; }
         all.splice(all.indexOf(t) + (after ? Editor.group(t).length : 0), 0, ...g);
         Editor.render(Editor.page); Editor.save(); UI.buzz(10);
       };
@@ -279,6 +290,7 @@ file(b) {
       btn('→', keep(sel => sel.forEach(x => x.indent = Math.min(5, (x.indent || 0) + 1)))),
       btn('←', keep(sel => sel.forEach(x => x.indent = Math.max(0, (x.indent || 0) - 1)))),
       btn('✨', () => AI.menu($('#selbar'), list())),
+      btn('Satırları birleştir', () => { const l = list(); Editor.selected.clear(); Multi.join(l); }),
       btn('Kopyala', () => navigator.clipboard.writeText(toMarkdown({ icon: '', title: '', blocks: list() }).replace(/^#\s+Başlıksız\n\n/, '')).then(() => toast('Kopyalandı'))),
       btn('Sil', () => Editor.removeMany(list())),
       btn('✕', () => Editor.render(Editor.page)));

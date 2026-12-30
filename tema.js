@@ -9,4 +9,5 @@ window.applyTheme = () => {
   if (m) m.content = dark ? '#191919' : '#ffffff';
 };
 applyTheme();
+addEventListener('storage', e => { if (e.key === 'defter.theme') applyTheme(); });
 (q => q.addEventListener ? q.addEventListener('change', applyTheme) : q.addListener(applyTheme))(matchMedia('(prefers-color-scheme: dark)'));

@@ -134,7 +134,7 @@ const Notion = {
   async page(src, doc, ctx) {
     const art = doc.querySelector('article') || doc.body, head = art.querySelector('header');
     const title = (head?.querySelector('.page-title') || doc.querySelector('title'))?.textContent.trim() || '';
-    const ic = head?.querySelector('.page-header-icon .icon'), emoji = ic && ic.tagName !== 'IMG' ? ic.textContent.trim() : '';
+    const ic = head?.querySelector('.page-header-icon .icon'), emoji = this.emoji(ic || head?.querySelector('.page-header-icon'));
     const page = { id: src.id, parent: src.parent?.id || null, title, icon: emoji || '📄', blocks: [] };
     const cover = head?.querySelector('img.page-cover-image')?.getAttribute('src');
     if (cover) { const f = await this.file(cover, src, ctx); if (f) page.cover = { file: f.fileId }; }
@@ -153,6 +153,14 @@ const Notion = {
     if (body !== art) for (const t of art.querySelectorAll('table.collection-content')) if (!body.contains(t)) await this.walkOne(t, out, 0, env);
     if (!out.length) out.push(this.block('p', ''));
     return x;
+  },
+  // simge metin, alt yazı ya da resim adında (1f4d2.svg gibi) olabilir
+  emoji(n) {
+    if (!n) return '';
+    const img = n.tagName === 'IMG' ? n : n.querySelector('img'), t = [n.textContent.trim(), img?.getAttribute('alt') || ''].find(x => /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(x));
+    if (t) return t.trim();
+    const m = /(?:^|[\/_-])((?:1f[0-9a-f]{3}|2[0-9a-f]{3})(?:-[0-9a-f]{4,5})*)\.(?:svg|png)/i.exec(img?.getAttribute('src') || '');
+    return m ? String.fromCodePoint(...m[1].split('-').map(h => parseInt(h, 16))) : '';
   },
   label(th) { if (!th) return ''; const c = th.cloneNode(true); c.querySelectorAll('.icon,svg').forEach(i => i.remove()); return c.textContent.trim(); },
   block: (type, html, indent = 0, extra) => ({ id: uid(), type, html, ...(indent && { indent: Math.min(5, indent) }), ...extra }),

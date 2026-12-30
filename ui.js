@@ -28,7 +28,7 @@ const UI = {
   },
   enter(node) {
     if (this.calm.matches || !node.animate) return;
-    node.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    node.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 460, easing: 'cubic-bezier(.2,.8,.2,1)' });
   },
   theme(t) {
     if (t !== undefined) ls.set('theme', t);
@@ -88,6 +88,8 @@ const UI = {
       '-',
       ['Dokununca titreşim', () => { ls.set('haptic', !h); this.buzz([10, 40, 10]); }, { icon: 'hash', on: h }],
       ['⚙ Gemini ayarları', () => AI.setup()],
+      ['Simgesiz sayfalara simge koy', () => AI.icons(Store.live().filter(p => !p.template && !this.hasIcon(p) && !Store.pages[p.parent]?.db)), { icon: 'smile-plus' }],
+      ['Yeni sayfaya kendiliğinden simge', () => { const on = ls.get('autoIcon') === false; ls.set('autoIcon', on); toast(on ? 'Açık' : 'Kapalı'); }, { icon: 'sparkles', on: !!AI.key && ls.get('autoIcon') !== false }],
       '-',
       ['Notion\'dan aktar (.zip)', () => Notion.pick(), { icon: 'download' }],
       ['⤓ Markdown içe aktar', () => $('#importBtn').click()],
@@ -100,19 +102,22 @@ const UI = {
   /* metin seçince beliren biçim çubuğu */
   range: null,
   format() {
-    const cmd = c => () => document.execCommand(c);
+    const cmd = c => () => Multi.on ? Multi.format(c) : document.execCommand(c);
     const b = (name, title, fn) => { const x = el('button', { title, onclick: fn }); x.setAttribute('aria-label', title); x.append(icon(name)); return x; };
     $('#fmt').append(
       b('bold', 'Kalın (Ctrl+B)', cmd('bold')), b('italic', 'İtalik (Ctrl+I)', cmd('italic')),
       b('underline', 'Altı çizili (Ctrl+U)', cmd('underline')), b('strikethrough', 'Üstü çizili', cmd('strikeThrough')),
-      b('code', 'Kod', () => document.execCommand('insertHTML', false, '<code>' + esc(getSelection().toString()) + '</code>')),
+      b('code', 'Kod', () => Multi.on ? toast('Kod biçimi tek satırda uygulanır') : document.execCommand('insertHTML', false, '<code>' + esc(getSelection().toString()) + '</code>')),
       b('link', 'Bağlantı', async () => {
+        if (Multi.on) return toast('Bağlantı tek satırda eklenir');
         const r = getSelection().getRangeAt(0).cloneRange(), url = await ask('Bağlantı adresi', 'https://');
         if (!/^(https?:|mailto:)/i.test(url || '')) return;
         const host = elementOf(r.startContainer).closest('[contenteditable]');
         host.focus(); getSelection().removeAllRanges(); getSelection().addRange(r);
         document.execCommand('createLink', false, url);
       }));
+    const join = el('button', { id: 'birlestir', title: 'Seçili satırları tek paragraf yap', onclick: () => Multi.join() }, 'Satırları birleştir');
+    $('#fmt').append(join);
     $('#fmt').onpointerdown = e => e.preventDefault();
     $('#fmt').onmousedown = e => e.preventDefault();
   }
