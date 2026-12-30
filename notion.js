@@ -65,6 +65,7 @@ const Notion = {
   },
 
   async run(blob, progress) {
+    try { new DecompressionStream('deflate-raw'); } catch { throw new Error('Bu cihazın web motoru eski. Aktarımı bilgisayarda yapın, sayfalar eşitlemeyle buraya da gelir'); }
     const files = await this.files(blob), pages = new Map(), lost = [];
     const htmls = [...files.keys()].filter(n => /\.html$/i.test(n) && this.ID.test(n));
     if (!htmls.length) throw new Error([...files.keys()].some(n => /\.md$/i.test(n)) ? 'Bu dosya Markdown biçiminde. Notion\'da biçim olarak HTML seçip yeniden dışa aktarın' : 'İçinde Notion sayfası bulunamadı');

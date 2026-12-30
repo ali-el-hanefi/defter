@@ -2,9 +2,12 @@
 /* Salt okunur paylaşım bağlantısı: sayfa, bağlantının # sonrasına sıkıştırılır; sunucuya hiçbir şey gitmez */
 const Share = {
   async pack(obj) {
-    const s = new Blob([JSON.stringify(obj)]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+    const blob = new Blob([JSON.stringify(obj)]), run = async f => new Uint8Array(await new Response(blob.stream().pipeThrough(new CompressionStream(f))).arrayBuffer());
+    let bytes;
+    // eski motorlar 'deflate-raw' bilmez: zlib başlığı ve sağlaması atılınca aynı veri kalır
+    try { bytes = await run('deflate-raw'); } catch { bytes = (await run('deflate')).slice(2, -4); }
     let bin = '';
-    for (const b of new Uint8Array(await new Response(s).arrayBuffer())) bin += String.fromCharCode(b);
+    for (const b of bytes) bin += String.fromCharCode(b);
     return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   },
   async unpack(str) {
@@ -68,7 +71,7 @@ const Share = {
         }
         page.append(row);
       }
-    } catch { page.replaceChildren(el('p', { textContent: 'Bu bağlantı bozuk veya eksik kopyalanmış.' })); }
+    } catch (e) { page.replaceChildren(el('p', { textContent: e instanceof TypeError && /deflate-raw|Compression/i.test(e.message) ? 'Bu cihazın web motoru eski, sayfayı gösteremiyor. Bağlantıyı güncel bir tarayıcıda açın.' : 'Bu bağlantı bozuk veya eksik kopyalanmış.' })); }
   }
 };
 window.Share = Share;

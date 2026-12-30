@@ -32,8 +32,7 @@ const UI = {
   },
   theme(t) {
     if (t !== undefined) ls.set('theme', t);
-    const v = ls.get('theme');
-    v ? document.documentElement.dataset.theme = v : delete document.documentElement.dataset.theme;
+    applyTheme();
   },
 
   /* kapaklar: sekiz kollu yıldızdan örülen hatâyî geometri */
@@ -119,3 +118,11 @@ const UI = {
   }
 };
 UI.theme();
+
+// eski WebView'lar :dir(rtl) seçicisini tanımaz; Arapça satırlar elle işaretlenir
+if (!CSS.supports('selector(:dir(rtl))')) {
+  const mark = e => { const r = getComputedStyle(e).direction === 'rtl'; if (e.classList.contains('rtl') !== r) e.classList.toggle('rtl', r); };
+  let wait;
+  const all = () => { wait = 0; document.querySelectorAll('.content,td[dir],#title').forEach(mark); };
+  new MutationObserver(() => { wait ||= requestAnimationFrame(all); }).observe(document.body, { childList: true, subtree: true, characterData: true });
+}
