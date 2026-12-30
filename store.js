@@ -1,0 +1,103 @@
+'use strict';
+const $ = s => document.querySelector(s);
+const el = (tag, props = {}, ...kids) => {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids);
+  return e;
+};
+const uid = () => crypto.randomUUID();
+
+const ls = {
+  get(k) { try { return JSON.parse(localStorage.getItem('defter.' + k)); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem('defter.' + k, JSON.stringify(v)); } catch {} }
+};
+
+const Store = {
+  pages: {},
+  db: null,
+  async open() {
+    this.db = await new Promise((ok, no) => {
+      const r = indexedDB.open('defter', 2);
+      r.onupgradeneeded = () => {
+        for (const n of ['pages', 'files', 'versions'])
+          if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: 'id' });
+      };
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => no(r.error);
+    });
+    const all = await new Promise((ok, no) => {
+      const r = this.db.transaction('pages').objectStore('pages').getAll();
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => no(r.error);
+    });
+    this.pages = Object.fromEntries(all.map(p => [p.id, p]));
+  },
+  // dosyalar ve sürümler belleğe toptan alınmaz, gerektikçe okunur
+  req(name, mode, fn) {
+    return new Promise((ok, no) => {
+      const t = this.db.transaction(name, mode), r = fn(t.objectStore(name));
+      t.oncomplete = () => ok(r?.result);
+      t.onerror = t.onabort = () => no(t.error);
+    });
+  },
+  write(p) {
+    this.pages[p.id] = p;
+    const t = this.db.transaction('pages', 'readwrite');
+    t.objectStore('pages').put(p);
+    t.onerror = t.onabort = () => window.toast && toast('Cihaza kaydedilemedi! Depolama dolu olabilir.');
+  },
+  // kullanıcı değişikliği: zaman damgala, eşitlenecek diye işaretle
+  touch(p) {
+    window.Extras?.snapshot(p);
+    p.updated = Math.max(Date.now(), (p.updated || 0) + 1);
+    p.dirty = true;
+    this.write(p);
+    window.onLocalChange && onLocalChange();
+  },
+  create(parent = null, extra = {}) {
+    const p = { id: uid(), parent, title: '', icon: '📄', blocks: [{ id: uid(), type: 'p', html: '' }], created: Date.now(), ...extra };
+    this.touch(p);
+    return p;
+  },
+  live() { return Object.values(this.pages).filter(p => !p.deleted); },
+  children(id) {
+    return this.live()
+      .filter(p => (this.pages[p.parent] && !this.pages[p.parent].deleted ? p.parent : null) === id)
+      .sort((a, b) => a.created - b.created);
+  },
+  async clear() {
+    for (const n of ['pages', 'files', 'versions']) await this.req(n, 'readwrite', s => s.clear());
+    this.pages = {};
+  }
+};
+
+// yalnızca basit biçimlendirme etiketlerine izin ver
+const OK_TAGS = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'S', 'CODE', 'BR', 'A']);
+function clean(html) {
+  const doc = new DOMParser().parseFromString('<body>' + (html || ''), 'text/html');
+  const walk = node => {
+    let out = '';
+    for (const n of node.childNodes) {
+      if (n.nodeType === 3) out += esc(n.nodeValue);
+      else if (n.nodeType === 1 && !['SCRIPT', 'STYLE'].includes(n.tagName)) {
+        const inner = walk(n), t = n.tagName.toLowerCase();
+        if (!OK_TAGS.has(n.tagName)) out += inner;
+        else if (t === 'br') out += '<br>';
+        else if (t === 'a') {
+          const h = n.getAttribute('href') || '';
+          out += /^(https?:|mailto:|#p=)/i.test(h) ? `<a href="${esc(h)}" target="_blank" rel="noopener">${inner}</a>` : inner;
+        } else out += `<${t}>${inner}</${t}>`;
+      }
+    }
+    return out;
+  };
+  return walk(doc.body);
+}
+function esc(s) {
+  return s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+function textOf(html) {
+  return new DOMParser().parseFromString('<body>' + clean(html).replace(/<br>/g, '\n'), 'text/html').body.textContent;
+}
+// Arapça aramada hareke ve tatvil dikkate alınmaz
+const fold = s => (s || '').toLocaleLowerCase('tr').replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '');
