@@ -22,6 +22,7 @@ const Files = {
   async get(id) {
     const rec = await Store.req('files', 'readonly', s => s.get(id));
     if (rec) return rec.blob;
+    if (!Sync.token && Native.on) await Native.sign(false).catch(() => {});
     if (!Sync.token) return null;
     if (!this.remote.has(id)) await Sync.run();
     const driveId = this.remote.get(id);
@@ -80,7 +81,7 @@ const Blocks = {
     },
 file(b) {
       const mime = b.mime || MIME[(b.name || '').split('.').pop().toLowerCase()] || '';
-      const missing = () => toast('Dosya henüz indirilemedi. İnternet varken tekrar dene.');
+      const missing = () => Sync.signedIn && !Sync.token ? toast('Google izninin süresi doldu.', 'Yenile', doLogin) : toast('Dosya henüz indirilemedi. İnternet varken tekrar dene.');
       const save = async () => {
         if (Native.android) { const blob = await Files.get(b.fileId).catch(() => null); return blob ? Native.save(blob, b.name) : missing(); }
         const u = await Files.url(b.fileId).catch(() => null);
