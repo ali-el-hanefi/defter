@@ -25,7 +25,7 @@ async fn work<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 
 #[tauri::command]
 async fn login() -> Result<Token, String> {
     work(|| {
-        let r = auth::login(ID, SECRET, AUTH, TOKEN, |u| open::that(u).map_err(|e| e.to_string()))?;
+        let r = auth::login(ID, SECRET.trim(), AUTH, TOKEN, |u| open::that(u).map_err(|e| e.to_string()))?;
         if let Some(k) = &r.refresh_token {
             vault()?.set_password(k).map_err(|e| e.to_string())?;
         }
@@ -38,7 +38,7 @@ async fn login() -> Result<Token, String> {
 async fn token() -> Result<Token, String> {
     work(|| {
         let k = vault()?.get_password().map_err(|_| "giris".to_string())?;
-        let r = auth::refresh(ID, SECRET, TOKEN, &k)?;
+        let r = auth::refresh(ID, SECRET.trim(), TOKEN, &k)?;
         Ok(Token { access_token: r.access_token, expires_in: r.expires_in })
     })
     .await

@@ -25,7 +25,7 @@ jobs:
           cp windows/target/release/bundle/nsis/*-setup.exe Defter-Kurulum.exe
           if [ -z "$SIR" ]; then echo "Google anahtarı yok: yayımlanmadı"; exit 0; fi
           gh release view v1.0.0 || gh release create v1.0.0 --title "Defter 1.0" --notes "Windows ve Android programları"
-          gh release upload v1.0.0 Defter-Kurulum.exe --clobber
+          gh release upload v1.0.0 Defter-Kurulum.exe indir/Defter.apk --clobber
   android:
     runs-on: ubuntu-latest
     steps:
