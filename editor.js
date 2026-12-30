@@ -206,9 +206,10 @@ const Editor = {
     if (!c.textContent && !c.querySelector('br + br')) c.innerHTML = '';
     b.html = clean(c.innerHTML);
     const text = c.textContent.replace(/\u00a0/g, ' ');
-    if (b.type === 'p') {
+    // başlık, alıntı vb. kısayolları madde içinde de çalışır
+    if (b.type === 'p' || LISTS.includes(b.type)) {
       const hit = SHORTCUTS.find(([re]) => re.test(text));
-      if (hit) {
+      if (hit && hit[1] !== b.type) {
         const rest = text.replace(hit[0], '');
         this.convert(b, hit[1], esc(rest));
         return;
