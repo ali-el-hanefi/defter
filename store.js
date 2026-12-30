@@ -2,6 +2,7 @@
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => {
   const e = Object.assign(document.createElement(tag), props);
+  if (props.textContent && /^(BUTTON|H3|H4|B|DIV)$/.test(e.tagName) && window.glyphs) e.replaceChildren(...glyphs(props.textContent));
   e.append(...kids);
   return e;
 };

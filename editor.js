@@ -1,11 +1,12 @@
 'use strict';
+// tür, ad, simge, açıklama
 const TYPES = [
-  ['p', 'Metin', '¶'], ['h1', 'Başlık 1', 'H1'], ['h2', 'Başlık 2', 'H2'], ['h3', 'Başlık 3', 'H3'],
-  ['bul', 'Madde listesi', '•'], ['num', 'Numaralı liste', '1.'], ['todo', 'Yapılacak', '☐'],
-  ['quote', 'Alıntı', '❝'], ['callout', 'Not kutusu', '💡'], ['code', 'Kod', '</>'],
-  ['toggle', 'Açılır liste', '▸'], ['table', 'Tablo', '▦'], ['columns', 'Sütunlar', '◫'],
-  ['image', 'Resim', '🖼'], ['file', 'Dosya', '📎'], ['link', 'Sayfa bağlantısı', '↗'],
-  ['hr', 'Ayırıcı', '—'], ['sub', 'Alt sayfa', '📄'], ['db', 'Veritabanı', '🗃']
+  ['p', 'Metin', 'type', 'Düz yazı'], ['h1', 'Başlık 1', 'heading-1', 'Büyük bölüm başlığı'], ['h2', 'Başlık 2', 'heading-2', 'Orta boy başlık'], ['h3', 'Başlık 3', 'heading-3', 'Küçük başlık'],
+  ['bul', 'Madde listesi', 'list', 'İşaretli liste'], ['num', 'Numaralı liste', 'list-ordered', 'Sıralı liste'], ['todo', 'Yapılacak', 'list-todo', 'Tiklenebilir iş'],
+  ['quote', 'Alıntı', 'quote', 'İbare veya söz'], ['callout', 'Not kutusu', 'lightbulb', 'Öne çıkan not'], ['code', 'Kod', 'code', 'Kod parçası'],
+  ['toggle', 'Açılır liste', 'circle-chevron-down', 'İçini gizler, açınca gösterir'], ['table', 'Tablo', 'table-2', 'Basit tablo'], ['columns', 'Sütunlar', 'columns-2', 'Yan yana metin'],
+  ['image', 'Resim', 'image', 'Cihazından yükle'], ['file', 'Dosya', 'paperclip', 'Her tür dosya, en çok 25 MB'], ['link', 'Sayfa bağlantısı', 'arrow-up-right', 'Var olan bir sayfaya git'],
+  ['hr', 'Ayırıcı', 'minus', 'Bölümleri ayıran çizgi'], ['sub', 'Alt sayfa', 'file-text', 'Bu sayfanın içinde yeni sayfa'], ['db', 'Veritabanı', 'square-kanban', 'Tablo, pano ve takvim']
 ];
 const TEXT = ['p', 'h1', 'h2', 'h3', 'bul', 'num', 'todo', 'quote', 'callout', 'code', 'toggle'];
 const isText = b => TEXT.includes(b.type);
@@ -27,7 +28,8 @@ const Editor = {
     const row = el('div', { className: 'row t-' + b.type });
     row.dataset.id = b.id;
     row.style.setProperty('--ind', b.indent || 0);
-    const handle = el('button', { className: 'handle', textContent: '⋮⋮', tabIndex: -1, title: 'Satır menüsü' });
+    const handle = el('button', { className: 'handle', tabIndex: -1, title: 'Sürükle ya da menü için tıkla' });
+    handle.append(icon('grip-vertical'));
     Blocks.handle(handle, b);
     row.append(handle);
     if (b.type === 'hr') row.append(el('hr'));
@@ -40,15 +42,15 @@ const Editor = {
     } else {
       if (b.type === 'todo') {
         const c = el('input', { type: 'checkbox', checked: !!b.checked, className: 'mark' });
-        c.onchange = () => { b.checked = c.checked; row.classList.toggle('done', c.checked); this.save(); };
+        c.onchange = () => { b.checked = c.checked; UI.buzz(c.checked ? [8, 30, 14] : 8); row.classList.toggle('done', c.checked); this.save(); };
         row.append(c);
         row.classList.toggle('done', !!b.checked);
       } else if (b.type === 'toggle') {
-        const t = el('button', { className: 'mark', textContent: b.open ? '▾' : '▸' });
-        t.onclick = () => { b.open = !b.open; t.textContent = b.open ? '▾' : '▸'; this.visibility(); this.save(); };
+        const t = el('button', { className: 'mark tw' + (b.open ? ' open' : ''), textContent: '▸' });
+        t.onclick = () => { b.open = !b.open; t.classList.toggle('open', b.open); UI.buzz(); this.visibility(); this.save(); };
         row.append(t);
       } else if (b.type === 'bul' || b.type === 'num' || b.type === 'callout') {
-        row.append(el('span', { className: 'mark', textContent: b.type === 'bul' ? '•' : b.type === 'callout' ? '💡' : '' }));
+        row.append(el('span', { className: 'mark', textContent: b.type === 'bul' ? '•' : '' }, ...(b.type === 'callout' ? [icon('lightbulb')] : [])));
       }
       const c = el('div', { className: 'content', contentEditable: 'true', dir: b.type === 'code' ? 'ltr' : 'auto', spellcheck: b.type !== 'code' });
       c.innerHTML = clean(b.html);
@@ -236,7 +238,7 @@ const Editor = {
   slash(b, c, q) {
     const hits = TYPES.filter(t => fold(t[1]).includes(fold(q)) || t[0].startsWith(q.toLowerCase()));
     if (!hits.length) return closePop();
-    openPop(c, hits.map(([type, name, ic]) => [ic + '  ' + name, () => this.convert(b, type, '')]), 'slash');
+    openPop(c, hits.map(([type, name, ic, desc]) => [name, () => this.convert(b, type, ''), { icon: ic, desc }]), 'slash');
   },
   pickFirst() {
     const pop = $('#pop');
@@ -320,18 +322,21 @@ const Editor = {
       ['→ Girintile', () => this.indent(b, 1)],
       ['← Girintiyi azalt', () => this.indent(b, -1)],
       ['＋ Altına satır', () => this.after(b, 'p')],
+      '-',
       ['☑ Seç', () => Blocks.toggleSelect(b)],
       ['✨ Yapay zekâya sor', () => AI.menu(this.rowOf(b.id), this.group(b))],
       ['💬 Yorum ekle', () => Extras.comment(b)],
       ['⏰ Hatırlat', () => Extras.remind(textOf(b.html) || this.page.title)],
       ['⧉ Çoğalt', () => { this.insert(this.index(b) + this.group(b).length, { ...structuredClone(b), id: uid() }); this.save(); }],
+      '-',
       ['🗑 Sil', () => this.removeMany(this.group(b))]
     ];
     if (b.type === 'sub' || b.type === 'db') items.splice(items.findIndex(x => x[0].startsWith('⧉')), 1);
     Blocks.extraMenu(b, items);
     if (isText(b)) {
+      items.push('-', ['Şuna dönüştür', null, { head: true }]);
       TYPES.filter(t => t[0] !== b.type && TEXT.includes(t[0]))
-        .forEach(([type, name, ic]) => items.push([`${ic}  ${name} yap`, () => this.convert(b, type)]));
+        .forEach(([type, name, ic]) => items.push([name, () => this.convert(b, type), { icon: ic }]));
     }
     openPop(anchor, items);
   }

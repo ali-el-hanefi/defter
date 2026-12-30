@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; connect-src 'self' https://www.googleapis.com https://generativelanguage.googleapis.com https://accounts.google.com; frame-src https://accounts.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; img-src 'self' data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; connect-src 'self' https://www.googleapis.com https://generativelanguage.googleapis.com https://accounts.google.com; frame-src https://accounts.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; img-src 'self' data: blob:; font-src 'self'">
 <meta name="theme-color" content="#1f2421">
 <title>Defter</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -23,43 +23,49 @@
 </div>
 
 <aside id="side">
-  <div class="side-head"><b>Defter</b><button id="newPage" title="Yeni sayfa (Ctrl+Alt+N)" aria-label="Yeni sayfa">✎</button></div>
-  <button id="findSide" class="wide-btn opens">🔍 Ara <small>Ctrl+K</small></button>
-  <div class="side-label">Sayfalar</div>
+  <div class="side-head"><img src="icon-192.png" alt="" width="22" height="22"><b>Defter</b><button id="newPage" title="Yeni sayfa (Ctrl+Alt+N)" aria-label="Yeni sayfa"></button></div>
+  <button id="findSide" class="wide-btn opens"></button>
+  <button id="aiSide" class="wide-btn opens"></button>
   <nav id="tree"></nav>
   <div class="side-foot">
-    <button id="trashBtn">🗑 Çöp</button>
-    <button id="importBtn">⤓ İçe aktar</button>
-    <button id="exportBtn">⤒ Yedek al</button>
-    <button id="account">Giriş yap</button>
-    <input id="file" type="file" accept=".md,.txt,text/markdown,text/plain" multiple hidden>
+    <button id="trashBtn"></button>
+    <button id="setBtn"></button>
+  </div>
+  <div hidden>
+    <button id="importBtn"></button><button id="exportBtn"></button><button id="account"></button>
+    <input id="file" type="file" accept=".md,.txt,text/markdown,text/plain" multiple>
   </div>
 </aside>
 <div id="scrim"></div>
 
 <main>
   <header>
-    <button id="menu" aria-label="Sayfalar">☰</button>
+    <button id="menu" aria-label="Kenar çubuğu" title="Kenar çubuğu"></button>
     <span id="crumbs"></span>
     <button id="status" title="Eşitle"></button>
-    <button id="find" aria-label="Ara" title="Ara">🔍</button>
-    <button id="aiBtn" class="opens" aria-label="Yapay zekâ" title="Yapay zekâ">✨</button>
     <button id="share">Paylaş</button>
-    <button id="more" aria-label="Sayfa menüsü">⋯</button>
+    <button id="fav" aria-label="Sık kullanılanlara ekle" title="Sık kullanılanlara ekle"></button>
+    <button id="find" aria-label="Ara" title="Ara"></button>
+    <button id="aiBtn" class="opens" aria-label="Yapay zekâ" title="Yapay zekâ (Ctrl+J)"></button>
+    <button id="more" aria-label="Sayfa menüsü" title="Sayfa menüsü"></button>
   </header>
   <article id="page">
-    <button id="icon" title="Simge">📄</button>
-    <h1 id="title" contenteditable="true" dir="auto" data-ph="Başlıksız" enterkeyhint="next"></h1>
-    <div id="props"></div>
-    <div id="dbmain"></div>
-    <div id="blocks"></div>
-    <div id="tail"></div>
-    <div id="below"></div>
+    <div id="cover" hidden><button id="editCover" class="opens">Kapağı değiştir</button></div>
+    <div class="paper">
+      <button id="icon" title="Simgeyi değiştir"></button>
+      <div id="tools"><button id="addIcon" class="opens"></button><button id="addCover" class="opens"></button><button id="addNote"></button></div>
+      <h1 id="title" contenteditable="true" dir="auto" data-ph="Başlıksız" enterkeyhint="next"></h1>
+      <div id="props"></div>
+      <div id="dbmain"></div>
+      <div id="blocks"></div>
+      <div id="tail"></div>
+      <div id="below"></div>
+    </div>
   </article>
   <div id="empty" hidden><p>Henüz sayfa yok.</p><button class="primary" id="emptyNew">İlk sayfayı oluştur</button></div>
 </main>
 <aside id="ai" hidden></aside>
-<button id="selai" class="opens" hidden>✨ Yapay zekâ</button>
+<div id="fmt" hidden><button id="selai" class="opens">✨ Yapay zekâ</button></div>
 
 <div id="selbar" hidden></div>
 <div id="pop" hidden></div>
@@ -67,6 +73,7 @@
 <div id="toast" hidden></div>
 <script src="config.js"></script>
 <script src="store.js"></script>
+<script src="ui.js"></script>
 <script src="editor.js"></script>
 <script src="sync.js"></script>
 <script src="blocks.js"></script>

@@ -175,6 +175,7 @@ const Blocks = {
       h.setPointerCapture(e.pointerId);
       h.onpointermove = m => {
         if (!drag && Math.abs(m.clientY - y0) < 8) return;
+        if (!drag) UI.buzz(15);
         drag = true;
         const box = $('#page').getBoundingClientRect();
         if (m.clientY < box.top + 50) $('#page').scrollTop -= 14;
@@ -193,7 +194,7 @@ const Blocks = {
         if (!t || g.includes(t) || u.type !== 'pointerup') return;
         all.splice(all.indexOf(b), g.length);
         all.splice(all.indexOf(t) + (after ? Editor.group(t).length : 0), 0, ...g);
-        Editor.render(Editor.page); Editor.save();
+        Editor.render(Editor.page); Editor.save(); UI.buzz(10);
       };
     };
     h.onclick = e => { if (!e.detail) Editor.blockMenu(b, h); }; // klavye

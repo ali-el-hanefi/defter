@@ -35,8 +35,11 @@ const DB = {
       const opts = prop.type === 'select' ? prop.options.map(o => [o, o]) : Store.children(prop.target).map(r => [r.id, r.title || 'Başlıksız']);
       e = el('select', {}, el('option', { value: '', textContent: '—' }), ...opts.map(([value, textContent]) => el('option', { value, textContent })));
       e.value = v || '';
+      const paint = () => { e.className = e.value ? 'chip' : 'chip none'; e.dataset.c = prop.type === 'select' ? Math.max(0, prop.options.indexOf(e.value)) % 7 : 0; };
+      paint(); e.addEventListener('change', paint);
     } else if (prop.type === 'check') e = el('input', { type: 'checkbox', checked: !!v });
     else e = el('input', { type: { number: 'number', date: 'date', url: 'url' }[prop.type] || 'text', value: v ?? '', dir: 'auto' });
+    if (prop.type === 'date') { const f = () => e.classList.toggle('none', !e.value); f(); e.addEventListener('change', f); }
     e.onchange = () => { this.set(row, prop, prop.type === 'check' ? e.checked : e.value); after?.(); };
     return e;
   },
@@ -48,8 +51,8 @@ const DB = {
         const name = el('button', { className: 'dbname', textContent: `${p.icon} ${p.title || 'Adsız veritabanı'} ↗`, onclick: () => go(p.id) });
         bar.append(name);
       }
-      for (const [v, t] of [['table', 'Tablo'], ['board', 'Pano'], ['calendar', 'Takvim']])
-        bar.append(el('button', { textContent: t, className: p.db.view === v ? 'on' : '', onclick: () => { p.db.view = v; Store.touch(p); draw(); } }));
+      for (const [v, t, ic] of [['table', 'Tablo', 'table-2'], ['board', 'Pano', 'square-kanban'], ['calendar', 'Takvim', 'calendar']])
+        bar.append(el('button', { textContent: t, className: p.db.view === v ? 'on' : '', onclick: () => { p.db.view = v; Store.touch(p); draw(); UI.buzz(); UI.enter(box.querySelector('.scroll')); } }, icon(ic)));
       const menu = (textContent, fn) => { const b = el('button', { textContent, className: 'opens' }); b.onclick = () => fn(b); bar.append(b); };
       const fields = [{ id: 'title', name: 'Ad' }, ...p.db.props];
       menu(p.db.filter?.q ? `Filtre: ${p.db.filter.q}` : 'Filtre', b => openPop(b, [...fields.map(f => [f.name, async () => {
@@ -74,6 +77,7 @@ const DB = {
     const head = el('tr', {}, el('th', { textContent: 'Ad' }));
     for (const prop of p.db.props) {
       const b = el('button', { textContent: prop.name, className: 'opens' });
+      b.prepend(icon({ number: 'hash', select: 'circle-chevron-down', check: 'square-check-big', date: 'calendar', url: 'link', rel: 'arrow-up-right' }[prop.type] || 'type'));
       b.onclick = () => openPop(b, this.propMenu(p, prop, draw));
       head.append(el('th', {}, b));
     }
@@ -81,7 +85,7 @@ const DB = {
     plus.onclick = () => openPop(plus, Object.entries(PROP_TYPES).map(([type, label]) => [label, () => this.addProp(p, type, label, plus, draw)]));
     head.append(el('th', {}, plus));
     return el('table', { className: 'grid' }, head, ...this.rows(p).map(r => el('tr', {},
-      el('td', { className: 'first' }, this.name(r), this.open(r)),
+      el('td', { className: 'first' }, el('div', {}, this.name(r), this.open(r))),
       ...p.db.props.map(prop => el('td', {}, this.input(prop, r))), el('td'))));
   },
   async addProp(p, type, label, anchor, draw) {
@@ -113,7 +117,8 @@ const DB = {
     if (!prop) return el('p', { textContent: 'Pano için "Seçim" türünde bir özellik ekle (Tablo görünümünde ＋).' });
     const rows = this.rows(p);
     return el('div', { className: 'board' }, ...['', ...prop.options].map(opt => {
-      const col = el('div', { className: 'col' }, el('b', { textContent: opt || 'Boş' }));
+      const col = el('div', { className: 'col' }, el('b', { textContent: opt || 'Boş', className: opt ? 'chip' : 'chip none' }));
+      col.firstChild.dataset.c = Math.max(0, prop.options.indexOf(opt)) % 7;
       col.ondragover = e => e.preventDefault();
       col.ondrop = e => {
         const r = Store.pages[e.dataTransfer.getData('text/plain')];

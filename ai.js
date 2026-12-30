@@ -279,6 +279,8 @@ const Search = {
     input.oninput = run;
     input.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); list.querySelector('button')?.click(); } };
     d.onclose = null;
+    d.classList.add('cmd');
+    d.addEventListener('close', () => d.classList.remove('cmd'), { once: true });
     d.replaceChildren(input, list, el('form', { method: 'dialog' }, el('div', {}, el('button', { textContent: 'Kapat' }))));
     run();
     if (!d.open) d.showModal();
@@ -290,12 +292,12 @@ const elementOf = n => n.nodeType === 1 ? n : n.parentElement;
 
 /* metin seçince beliren ✨ düğmesi */
 document.addEventListener('selectionchange', () => {
-  const s = getSelection(), btn = $('#selai');
+  const s = getSelection(), btn = $('#fmt');
   const node = s.rangeCount && !s.isCollapsed && s.getRangeAt(0).startContainer;
   const host = node && elementOf(node).closest('#blocks .content, #blocks td');
   if (!host || !host.contains(s.getRangeAt(0).endContainer)) return btn.hidden = true;
   const r = s.getRangeAt(0).getBoundingClientRect();
   btn.hidden = false;
-  btn.style.left = Math.max(8, Math.min(r.left, innerWidth - 120)) + 'px';
-  btn.style.top = Math.min(r.bottom + 8, innerHeight - 48) + 'px';
+  btn.style.left = Math.max(8, Math.min(r.left, innerWidth - btn.offsetWidth - 8)) + 'px';
+  btn.style.top = (matchMedia('(pointer:coarse)').matches || r.top < 60 ? Math.min(r.bottom + 10, innerHeight - 52) : r.top - 46) + 'px';
 });

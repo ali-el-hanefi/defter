@@ -1,0 +1,2 @@
+Inter, Source Serif 4, Amiri: SIL Open Font License 1.1 (https://openfontlicense.org)
+Simgeler (ui.js): Lucide, ISC License, Copyright (c) Lucide Icons and Contributors

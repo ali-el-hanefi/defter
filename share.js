@@ -51,7 +51,7 @@ const Share = {
       const d = await this.unpack(location.hash.slice(3));
       document.title = d.t || 'Defter';
       page.append(el('small', { textContent: 'Paylaşılan sayfa (salt okunur). İçerik bağlantıyı gönderene aittir.' }),
-        el('div', { className: 'big', textContent: String(d.i || '📄').slice(0, 8) }),
+        el('div', { className: 'big', textContent: UI.hasIcon({ icon: d.i }) ? String(d.i).slice(0, 8) : '' }),
         el('h1', { dir: 'auto', textContent: d.t || 'Başlıksız' }));
       let num = 0;
       for (const b of d.b) {
@@ -63,7 +63,7 @@ const Share = {
         else if (b.type === 'hr') row.append(el('hr'));
         else {
           const mark = { bul: '•', num: num + '.', todo: b.checked ? '☑' : '☐', toggle: '▸' }[b.type];
-          if (mark) row.append(el('span', { className: 'mark', textContent: mark }));
+          if (mark) row.append(el('span', { className: 'mark', textContent: mark === '▸' ? '▹' : mark }));
           row.append(el('div', { className: 'content', dir: 'auto', innerHTML: clean(b.html) }));
         }
         page.append(row);

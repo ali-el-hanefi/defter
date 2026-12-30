@@ -1,25 +1,35 @@
 'use strict';
 let current = null;
 const openSet = new Set(ls.get('open') || []);
-const ICONS = '📄 📝 📚 📖 🕌 🕋 ☪️ 🤲 ⚖️ 🖋️ 📌 ⭐ 🔥 💡 ✅ 🎯 📅 🗂️ 📦 🧠 💬 🔎 🏠 💻 💰 ✈️ 🏋️ 🎬 🌙 ☀️'.split(' ');
+const ICONS = '📚 📖 🕌 🕋 ☪️ 🤲 ⚖️ 🖋️ 📌 ⭐ 🔥 💡 🎯 📅 🗂️ 📦 🧠 🔎 🏠 💻 💰 ✈️ 🏋️ 🎬 🌙 ☀️'.split(' ');
 
 /* küçük parçalar */
 function closePop() { $('#pop').hidden = true; }
 function openPop(anchor, items, kind = 'menu') {
   const pop = $('#pop');
   pop.dataset.kind = kind;
-  pop.replaceChildren(...items.map(([label, fn], i) => {
-    const b = el('button', { textContent: label, className: kind === 'slash' && !i ? 'sel' : '' });
+  let first = true;
+  pop.replaceChildren(...items.map(it => {
+    if (it === '-') return el('hr');
+    const [label, fn, o = {}] = it;
+    if (o.head) return el('div', { className: 'pop-head', textContent: label });
+    const b = el('button', { textContent: label, className: (kind === 'slash' && first ? 'sel' : '') + (o.desc ? ' rich' : '') + (/^🗑/.test(label) ? ' danger' : '') });
+    first = false;
+    if (o.icon) b.prepend(icon(o.icon));
+    if (o.swatch) { const sw = el('i', { className: 'swatch' }); sw.style.backgroundImage = o.swatch; b.prepend(sw); }
+    if (o.desc) { b.replaceChildren(el('span', { className: 'tile' }, icon(o.icon)), el('span', {}, label, el('small', { textContent: o.desc }))); }
+    if (o.note) b.append(el('small', { className: 'note', textContent: o.note }));
+    if (o.on) b.append(el('span', { className: 'on-mark' }, icon('check')));
     b.onmousedown = e => e.preventDefault();
-    b.onclick = () => { closePop(); fn(); };
+    b.onclick = () => { UI.buzz(); closePop(); fn(); };
     return b;
   }));
   pop.hidden = false;
   const r = anchor.getBoundingClientRect(), vh = window.visualViewport?.height || innerHeight;
-  const h = Math.min(pop.scrollHeight, vh * .5);
+  const h = Math.min(pop.scrollHeight, vh * (kind === 'menu' ? .75 : .5));
   pop.style.maxHeight = h + 'px';
   pop.style.left = Math.max(8, Math.min(r.left, innerWidth - pop.offsetWidth - 8)) + 'px';
-  pop.style.top = Math.max(8, r.bottom + h + 8 > vh ? r.top - h - 4 : r.bottom + 4) + 'px';
+  pop.style.top = Math.max(8, r.bottom + h + 8 <= vh ? r.bottom + 4 : r.top - h - 4 >= 8 ? r.top - h - 4 : vh - h - 8) + 'px';
 }
 let toastTimer;
 function toast(msg, action, fn) {
@@ -32,7 +42,8 @@ function toast(msg, action, fn) {
 }
 function setStatus(s) {
   const map = { local: '○ Yalnız cihazda', offline: '○ Çevrimdışı', auth: '⚠ Eşitlemek için dokun', busy: '↻ Eşitleniyor', ok: '✓ Eşitlendi', error: '⚠ Tekrar dene', pending: '• Kaydedildi' };
-  $('#status').textContent = map[s];
+  const pic = { local: 'cloud-off', offline: 'cloud-off', auth: 'triangle-alert', busy: 'refresh-cw', ok: 'check', error: 'triangle-alert', pending: 'cloud' };
+  $('#status').replaceChildren(icon(pic[s]), el('span', { textContent: map[s].slice(2) }));
   $('#status').dataset.s = s;
   $('#account').textContent = Sync.signedIn ? '⎋ Çıkış' : 'Giriş yap';
   $('#account').title = ls.get('email') || '';
@@ -54,20 +65,23 @@ function route() {
   show(p);
 }
 function show(p) {
+  const fresh = p && p !== current && p.id !== current?.id;
   current = p || null;
   $('#page').hidden = !p;
   $('#empty').hidden = !!p;
-  $('#more').hidden = $('#share').hidden = !p;
+  $('#more').hidden = $('#share').hidden = $('#fav').hidden = !p;
   if (p) {
     ls.set('last', p.id);
     for (let a = Store.pages[p.parent], n = 0; a && n < 50; a = Store.pages[a.parent], n++) openSet.add(a.id);
     $('#title').textContent = p.title;
-    $('#icon').textContent = p.icon;
+    UI.page(p);
+    drawFav();
     Extras.header(p);
     $('#blocks').hidden = $('#tail').hidden = !!p.db;
     $('#dbmain').replaceChildren(...(p.db ? [DB.view(p)] : []));
     Editor.render(p);
     Extras.footer(p);
+    if (fresh) { $('#page').scrollTop = 0; UI.enter($('.paper')); }
   }
   drawCrumbs();
   drawTree();
@@ -86,17 +100,26 @@ function drawCrumbs() {
   for (let p = current, n = 0; p && n < 20; p = Store.pages[p.parent], n++) path.unshift(p);
   $('#crumbs').replaceChildren(...path.map(p => el('button', { dir: 'auto', textContent: `${p.icon} ${p.title || 'Başlıksız'}`, onclick: () => go(p.id) })));
 }
-let treeTimer;
+function drawFav() { $('#fav').replaceChildren(icon('star')); $('#fav').classList.toggle('on', !!current?.fav); $('#fav').setAttribute('aria-pressed', !!current?.fav); }
+let treeTimer, justOpened = null, treeMax = 120;
 function drawTreeSoon() { clearTimeout(treeTimer); treeTimer = setTimeout(drawTree, 250); }
 function item(p, depth, hasKids) {
   const row = el('div', { className: 'item' + (p === current ? ' on' : '') });
   row.style.paddingLeft = depth * 14 + 4 + 'px';
-  const tw = el('button', { className: 'tw', textContent: hasKids ? (openSet.has(p.id) ? '▾' : '▸') : '' });
-  tw.onclick = () => { openSet.has(p.id) ? openSet.delete(p.id) : openSet.add(p.id); ls.set('open', [...openSet]); drawTree(); };
+  const tw = el('button', { className: 'tw', textContent: hasKids ? '▸' : '' });
+  tw.classList.toggle('open', hasKids && openSet.has(p.id));
+  tw.setAttribute('aria-label', 'Alt sayfaları aç veya kapat');
+  tw.onclick = () => { openSet.has(p.id) ? openSet.delete(p.id) : (openSet.add(p.id), justOpened = p.id); UI.buzz(); ls.set('open', [...openSet]); drawTree(); };
   const name = el('button', { className: 'name', dir: 'auto', textContent: `${p.icon} ${p.title || 'Başlıksız'}`, onclick: () => go(p.id) });
-  const add = el('button', { className: 'add', textContent: '＋', title: 'Alt sayfa ekle' });
+  const add = el('button', { className: 'add plus', title: 'Alt sayfa ekle' });
   add.onclick = () => newPage(p.id);
-  row.append(tw, name, add);
+  const dots = el('button', { className: 'add dots opens', title: 'Diğer' });
+  dots.onclick = () => openPop(dots, [
+    [p.fav ? '★ Sık kullanılanlardan çıkar' : '★ Sık kullanılanlara ekle', () => { p.fav = !p.fav; Store.touch(p); drawTree(); drawFav(); }],
+    ['⧉ Çoğalt', () => go(Extras.copyTree(p, p.parent, { title: p.title + ' (kopya)' }).id)],
+    '-', ['🗑 Sil', () => deletePage(p)]
+  ]);
+  row.append(tw, name, dots, add);
   return row;
 }
 function drawTree() {
@@ -106,12 +129,23 @@ function drawTree() {
     for (const p of Store.children(id)) {
       if (Store.pages[p.parent]?.db || p.template) continue;
       const kids = !p.db && Store.children(p.id).length > 0;
-      out.push(item(p, depth, kids));
+      const it = item(p, depth, kids);
+      if (id && id === justOpened) it.classList.add('grow');
+      out.push(it);
       if (kids && openSet.has(p.id)) walk(p.id, depth + 1);
     }
   };
   walk(null, 0);
-  $('#tree').replaceChildren(...out);
+  justOpened = null;
+  const favs = Store.live().filter(p => p.fav && !p.template);
+  const label = textContent => el('div', { className: 'side-label', textContent });
+  // binlerce sayfada bellek şişmesin: kenar çubuğu parça parça çizilir
+  if (out.length > treeMax) {
+    const rest = out.length - treeMax;
+    out.length = treeMax;
+    out.push(el('button', { className: 'line more', textContent: `${rest} sayfa daha göster`, onclick: () => { treeMax += 200; drawTree(); } }));
+  }
+  $('#tree').replaceChildren(...(favs.length ? [label('Sık kullanılanlar'), ...favs.map(p => item(p, 0, false))] : []), label('Sayfalar'), ...out);
 }
 
 /* sayfa işlemleri */
@@ -127,6 +161,7 @@ function subtree(p, out = [], seen = new Set()) {
   return out;
 }
 function deletePage(p) {
+  UI.buzz([12, 40, 18]);
   const all = subtree(p);
   all.forEach(x => { x.deleted = true; Store.touch(x); });
   go(p.parent); route();
@@ -141,6 +176,19 @@ function download(name, text) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+for (const [id, name, text] of [['newPage', 'square-pen'], ['findSide', 'search', 'Ara'], ['aiSide', 'sparkles', 'Yapay zekâ'], ['trashBtn', 'trash-2', 'Çöp'], ['setBtn', 'settings', 'Ayarlar'],
+  ['menu', 'panel-left'], ['find', 'search'], ['aiBtn', 'sparkles'], ['more', 'ellipsis'], ['addIcon', 'smile-plus', 'Simge ekle'], ['addCover', 'image', 'Kapak ekle'], ['addNote', 'message-square', 'Yorum ekle']])
+  $('#' + id).replaceChildren(icon(name), ...(text ? [text] : []));
+$('#findSide').append(el('small', { textContent: 'Ctrl+K' }));
+$('#aiSide').append(el('small', { textContent: 'Ctrl+J' }));
+$('#selai').replaceChildren(icon('sparkles'), 'Yapay zekâ');
+UI.format();
+$('#aiSide').onclick = () => { document.body.classList.remove('nav'); AI.panel(); };
+$('#setBtn').onclick = () => UI.settings($('#setBtn'));
+$('#fav').onclick = () => { current.fav = !current.fav; Store.touch(current); drawFav(); drawTree(); UI.buzz(); };
+$('#addCover').onclick = () => UI.setCover({ key: Object.keys(UI.COVERS)[Math.floor(Math.random() * 6)] });
+$('#editCover').onclick = () => UI.coverMenu($('#editCover'));
+$('#addNote').onclick = () => Extras.comment();
 $('#emptyNew').onclick = () => newPage();
 $('#find').onclick = $('#findSide').onclick = () => { document.body.classList.remove('nav'); Search.open(); };
 $('#aiBtn').onclick = () => AI.panel();
@@ -148,7 +196,7 @@ $('#selai').onpointerdown = e => e.preventDefault();
 $('#selai').onclick = () => {
   const range = getSelection().getRangeAt(0).cloneRange();
   const id = elementOf(range.startContainer).closest('.row').dataset.id;
-  $('#selai').hidden = true;
+  $('#fmt').hidden = true;
   AI.menu($('#aiBtn'), current.blocks.filter(b => b.id === id), range);
 };
 $('#menu').onclick = () => document.body.classList.toggle(innerWidth <= 720 ? 'nav' : 'wide');
@@ -156,7 +204,9 @@ $('#scrim').onclick = () => document.body.classList.remove('nav');
 $('#share').onclick = () => Share.open(current);
 $('#more').onclick = () => Extras.pageMenu($('#more'));
 $('#newPage').onclick = () => Extras.newMenu($('#newPage'));
-$('#icon').onclick = () => openPop($('#icon'), ICONS.map(i => [i, () => { current.icon = i; $('#icon').textContent = i; Store.touch(current); drawCrumbs(); }]), 'icons');
+const pickIcon = a => openPop(a, [...ICONS, '✕'].map(i => [i, () => { current.icon = i === '✕' ? (current.db ? '🗃' : '📄') : i; Store.touch(current); UI.page(current); drawCrumbs(); drawTree(); }]), 'icons');
+$('#icon').onclick = () => pickIcon($('#icon'));
+$('#addIcon').onclick = () => pickIcon($('#addIcon'));
 const title = $('#title');
 title.addEventListener('input', () => { current.title = title.textContent.replace(/\n/g, ' '); Store.touch(current); drawCrumbs(); });
 title.addEventListener('paste', e => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain').replace(/\s+/g, ' ')); });
@@ -244,7 +294,7 @@ document.addEventListener('keydown', e => {
   else if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); Sync.run(); }
   else if (e.key === 'Escape') { closePop(); document.body.classList.remove('nav'); }
 });
-document.addEventListener('pointerdown', e => { if (!e.target.closest('#pop, .handle, #more, #icon, #trashBtn, #newPage, .opens, #selbar')) closePop(); });
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#pop, .handle, #more, #icon, #trashBtn, #setBtn, #newPage, .opens, #selbar')) closePop(); });
 addEventListener('hashchange', route);
 addEventListener('online', () => Sync.run());
 addEventListener('offline', () => setStatus('offline'));
@@ -257,7 +307,7 @@ setInterval(() => { if (!document.hidden) Sync.run(); }, 60000);
   await Store.open();
   if (!Store.live().length && !Object.keys(Store.pages).length && !Sync.signedIn) {
     // karşılama sayfası: düzenlenmedikçe Drive'a gönderilmez
-    Store.write({ id: uid(), parent: null, title: 'Hoş geldin', icon: '📚', created: Date.now(), updated: Date.now(), dirty: false, blocks: fromMarkdown(
+    Store.write({ id: uid(), parent: null, title: 'Hoş geldin', icon: '📚', cover: { key: 'zumrut' }, created: Date.now(), updated: Date.now(), dirty: false, blocks: fromMarkdown(
       "Boş bir satırda **/** yazınca blok menüsü açılır.\n## Kısayollar\n- # ve boşluk: başlık\n- - ve boşluk: madde\n- [] ve boşluk: yapılacak\n- > ve boşluk: alıntı\n- [ ] Beni işaretle\n> العلم صيد والكتابة قيد") });
   }
   route();

@@ -118,7 +118,7 @@ const Extras = {
       map.set(b.page, n.page);
       return n;
     });
-    const p = { id, parent, title: src.title, icon: src.icon, blocks, created: Date.now(), ...(src.db && { db: structuredClone(src.db) }), ...(src.props && { props: structuredClone(src.props) }), ...extra };
+    const p = { id, parent, title: src.title, icon: src.icon, cover: src.cover, font: src.font, full: src.full, blocks, created: Date.now(), ...(src.db && { db: structuredClone(src.db) }), ...(src.props && { props: structuredClone(src.props) }), ...extra };
     Store.touch(p);
     Store.children(src.id).filter(c => !map.has(c.id)).forEach(c => this.copyTree(c, id));
     return p;
@@ -127,27 +127,36 @@ const Extras = {
     openPop(anchor, [
       ['📄 Boş sayfa', () => newPage()],
       ['🗃 Veritabanı', () => go(DB.create(null).id)],
+      '-', ['Şablondan başla', null, { head: true }],
       ...Object.entries(TEMPLATES).map(([name, md]) => ['✦ ' + name, () => go(Store.create(null, { title: name, blocks: fromMarkdown(md) }).id)]),
       ...Store.live().filter(p => p.template).map(t => ['★ ' + (t.title || 'Şablon'), () => go(this.copyTree(t, null).id)])
     ]);
   },
   pageMenu(anchor) {
-    const p = current;
+    const p = current, set = (k, v) => () => { p[k] = v; Store.touch(p); UI.page(p); };
     openPop(anchor, [
+      ['Sade yazı', set('font', null), { icon: 'type', on: p.font !== 'serif' }],
+      ['Kitap yazısı', set('font', 'serif'), { icon: 'book-open', on: p.font === 'serif' }],
+      ['Geniş sayfa', set('full', !p.full), { icon: 'maximize-2', on: !!p.full }],
+      '-',
       ['＋ Alt sayfa', () => newPage(p.id)],
       ['⧉ Sayfayı çoğalt', () => go(this.copyTree(p, p.parent, { title: p.title + ' (kopya)' }).id)],
       ['↪ Taşı', () => pagePicker(anchor, t => { p.parent = t.id; Store.touch(p); redraw(); }, t => !subtree(p).includes(t) && !t.db)],
       ['⇱ En üste taşı', () => { p.parent = null; Store.touch(p); redraw(); }],
+      '-',
       ['★ Şablon olarak kaydet', () => { this.copyTree(p, null, { template: true }); toast('"＋ Sayfa" menüsüne eklendi'); }],
       ...Store.live().filter(t => t.template).map(t => [`✕ "${t.title}" şablonunu sil`, () => subtree(t).forEach(x => { x.deleted = true; Store.touch(x); })]),
+      '-',
       ['💬 Yorum ekle', () => this.comment()],
       ['⏰ Hatırlat', () => this.remind(p.title)],
       ['🕘 Sürüm geçmişi', () => this.history(p)],
+      '-',
       ['↗ Paylaş', () => Share.open(p)],
       ['🖨 Yazdır / PDF', () => print()],
       ['✨ Yapay zekâ işlemleri', () => AI.menu(anchor, [])],
       ['⚙ Gemini ayarları', () => AI.setup()],
       ['⤒ Markdown indir', () => download((p.title || 'Sayfa').replace(/[\\/:*?"<>|]/g, ' ') + '.md', toMarkdown(p))],
+      '-',
       ['🗑 Sayfayı sil', () => deletePage(p)]
     ]);
   },
