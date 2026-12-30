@@ -1,6 +1,6 @@
 [package]
 name = "defter"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 
 [build-dependencies]
@@ -17,6 +17,9 @@ getrandom = "0.2"
 url = "2"
 open = "5"
 keyring = { version = "3", features = ["windows-native"] }
+
+[dev-dependencies]
+tauri = { version = "2", features = ["test"] }
 
 [profile.release]
 opt-level = "s"

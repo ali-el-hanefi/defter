@@ -1,8 +1,19 @@
 {
   "identifier": "site",
-  "description": "Yalnız Defter'in kendi adresi, yalnız dört komut",
-  "windows": ["main"],
+  "description": "Yalnız Defter'in sitesi, yalnız dört komut. Windows'ta istek yalnız alan adıyla gelir; /defter/ yolu main.rs içinde ayrıca denetlenir",
+  "windows": [
+    "main"
+  ],
   "local": false,
-  "remote": { "urls": ["https://ali-el-hanefi.github.io/defter/*"] },
-  "permissions": ["allow-login", "allow-token", "allow-logout", "allow-open-url"]
+  "remote": {
+    "urls": [
+      "https://ali-el-hanefi.github.io"
+    ]
+  },
+  "permissions": [
+    "allow-login",
+    "allow-token",
+    "allow-logout",
+    "allow-open-url"
+  ]
 }
