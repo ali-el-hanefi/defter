@@ -6,7 +6,17 @@ const Native = {
   get on() { return !!(this.tauri || this.android); },
   // interactive=false: kullanıcıya pencere açmadan jeton yeniler
   async token(interactive) {
-    if (this.tauri) return this.tauri.invoke(interactive ? 'login' : 'token');
+    if (this.tauri) return this.tauri.invoke(interactive ? 'login' : 'token').catch(e => {
+      // kabuk hatayı düz metin olarak döndürür
+      const code = String(e?.message || e);
+      const why = {
+        invalid_client: 'Google anahtarı eşleşmiyor (invalid_client)',
+        invalid_grant: 'Google izni geçersiz, yeniden deneyin (invalid_grant)',
+        access_denied: 'İzin verilmedi'
+      }[code] || code;
+      console.warn('kabuk', code);
+      throw new Error(why);
+    });
     return new Promise((ok, no) => {
       const id = uid();
       this.waits.set(id, { ok, no });
