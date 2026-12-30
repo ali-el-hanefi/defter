@@ -97,6 +97,24 @@ const Sync = {
     if (cur.updated === stamp) cur.dirty = false; // yükleme sırasında yazıldıysa kirli kalır
     Store.write(cur);
   },
+  // Köprüden gelen raporun ham metnini (md) bloklara çevirir. Kimlikler sayfadan türetilir,
+  // böylece iki cihaz aynı anda çevirse de aynı sonuç çıkar.
+  unpack() {
+    let any = false;
+    for (const p of Object.values(Store.pages)) {
+      if (typeof p.md !== 'string') continue;
+      const { md, ...page } = p;
+      const old = new Set(page.blocks.map(b => b.id));
+      page.blocks = [...page.blocks, ...fromMarkdown(md).map((b, i) => {
+        let id = p.id + '-' + i;
+        while (old.has(id)) id += 'x';
+        return { ...b, id };
+      })];
+      Store.touch(page);
+      any = true;
+    }
+    return any;
+  },
   // Aynı anda tek eşitleme çalışır
   run() {
     if (this.running) { this.again = true; return this.running; }
@@ -127,13 +145,9 @@ const Sync = {
             changed = true;
           }
           if (local?.dirty) Store.write(Object.assign(local, { fileId: f.id, rev: f.md5Checksum }));
-          else if (typeof data.md === 'string') {
-            // köprüden gelen rapor: her cihazda aynı kimliklerle bloklara çevrilir
-            const { md, ...page } = data;
-            page.blocks = [...page.blocks, ...fromMarkdown(md)].map((b, i) => ({ ...b, id: id + '-' + i }));
-            Store.touch({ ...page, fileId: f.id, rev: f.md5Checksum }); changed = true;
-          } else { Store.write({ ...data, fileId: f.id, rev: f.md5Checksum, dirty: false }); changed = true; }
+          else { Store.write({ ...data, fileId: f.id, rev: f.md5Checksum, dirty: false }); changed = true; }
         }
+        if (this.unpack()) changed = true;
         for (const p of Object.values(Store.pages)) {
           if (p.fileId && !seen.has(p.id)) { delete p.fileId; delete p.rev; p.dirty = true; }
           if (p.dirty) await this.upload(p);
