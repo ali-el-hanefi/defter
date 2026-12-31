@@ -292,7 +292,7 @@ body.view{display:block;overflow:auto;height:auto;min-height:100dvh}
   #pop button{min-height:42px}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after,::backdrop{animation:none!important;transition:none!important}}
-@media print{#side,header,#tail,#tools,#selbar,#fmt,#ai,#toast,.handle,#editCover{display:none!important}body,main,#page{display:block;height:auto;overflow:visible;background:#fff;color:#000}}
+@media print{#side,header,#ribbon,#swatches,#tail,#tools,#selbar,#fmt,#ai,#toast,.handle,#editCover{display:none!important}body,main,#page{display:block;height:auto;overflow:visible;background:#fff;color:#000}}
 
 .item .add::before{content:"";display:block;width:18px;height:18px;margin:auto;background:currentColor}
 .item .plus::before{-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M5 12h14M12 5v14'/%3E%3C/svg%3E") center/16px no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M5 12h14M12 5v14'/%3E%3C/svg%3E") center/16px no-repeat}
@@ -353,3 +353,24 @@ h1#title.rtl{font-family:Amiri,serif;letter-spacing:0;line-height:1.5;margin-inl
 .keys h4{margin:12px 0 4px;font-size:13px;color:var(--dim)}
 .keys p{display:flex;justify-content:space-between;gap:12px;margin:0;padding:4px 0;font-size:14px}
 .keys kbd{font:12px/1.6 inherit;font-family:inherit;text-align:end;white-space:pre-wrap;color:var(--dim)}
+
+#ribbon{display:flex;flex:none;align-items:center;gap:1px;padding:3px 10px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none;font-size:14px;white-space:nowrap}
+#ribbon button{padding:5px 7px;flex:none}
+#ribbon select{flex:none;border:1px solid var(--line);border-radius:4px;background:var(--bg);padding:3px 4px;margin-inline-end:3px;cursor:pointer}
+#fmtFont{width:130px}#fmtSize{width:68px}
+#ribbon>i{flex:none;width:1px;height:18px;background:var(--line);margin:0 4px}
+#ribbon .split{display:flex;flex:none}
+#ribbon .split>button:first-child{padding:3px 6px 2px;border-bottom:3px solid var(--color)}
+#ribbon .split.background-color>button:first-child{border-bottom-color:var(--background-color)}
+#ribbon .arrow{padding:3px 1px;font-size:11px}
+#fmtBtn.on{background:var(--hi)}
+#swatches{position:fixed;z-index:40;width:236px;padding:8px;background:var(--raise);border-radius:8px;box-shadow:var(--shadow);font-size:14px}
+#swatches .none{width:100%;text-align:start}
+#swatches .dots{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:8px 0}
+#swatches .dot{aspect-ratio:1;padding:0;border:1px solid var(--line)}
+#swatches .dot:hover{transform:scale(1.15)}
+#swatches label{display:flex;align-items:center;gap:8px;cursor:pointer;padding:2px}
+#swatches input{width:34px;height:28px;border:0;padding:0;background:none}
+/* vurgulu yazı koyu temada da okunsun; elle seçilen renk bundan üstündür */
+span[style*="background-color"]{color:#1c1c1c}
+@media (max-width:640px){#ribbon{flex-wrap:wrap;overflow:visible;row-gap:3px;padding:4px 8px}#ribbon>i{display:none}}

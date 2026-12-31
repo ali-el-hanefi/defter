@@ -37,6 +37,8 @@ const Undo = {
     setTimeout(() => e.tick = false);
     this.buttons();
   },
+  // biçim değişikliği kendi başına bir adımdır; yazıyla birleşmesin
+  cut() { this.h.forEach(e => { e.key = null; e.tick = false; }); },
   can(back) {
     if (back && this.gone) return true;
     const e = current && this.h.get(current.id);

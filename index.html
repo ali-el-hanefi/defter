@@ -46,6 +46,7 @@
     <button id="status" title="Eşitle (Ctrl+S)"></button>
     <button id="undoBtn" aria-label="Geri al" title="Geri al (Ctrl+Z)"></button>
     <button id="redoBtn" aria-label="Yinele" title="Yinele (Ctrl+Y)"></button>
+    <button id="fmtBtn" aria-label="Biçim çubuğu" title="Yazı tipi, boyut ve renk"></button>
     <button id="share">Paylaş</button>
     <button id="fav" aria-label="Sık kullanılanlara ekle" title="Sık kullanılanlara ekle"></button>
     <button id="find" aria-label="Ara" title="Ara (Ctrl+K)"></button>
@@ -53,6 +54,8 @@
     <button id="yanKapat" aria-label="Yandaki sayfayı kapat" title="Kapat"></button>
     <button id="more" aria-label="Sayfa menüsü" title="Sayfa menüsü"></button>
   </header>
+  <div id="ribbon" role="toolbar" aria-label="Biçim" hidden></div>
+  <div id="swatches" hidden></div>
   <article id="page">
     <div id="cover" hidden><button id="editCover" class="opens">Kapağı değiştir</button></div>
     <div class="paper">
@@ -94,5 +97,6 @@
 <script src="app.js"></script>
 <script src="gecmis.js"></script>
 <script src="kisayol.js"></script>
+<script src="bicim.js"></script>
 </body>
 </html>

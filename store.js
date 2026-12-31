@@ -74,6 +74,7 @@ const Store = {
 };
 
 // yalnızca basit biçimlendirme etiketlerine izin ver
+const STYLE_PROPS = ['color', 'background-color', 'font-family', 'font-size'];
 const OK_TAGS = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'S', 'CODE', 'BR', 'A']);
 function clean(html) {
   const doc = new DOMParser().parseFromString('<body>' + (html || ''), 'text/html');
@@ -84,7 +85,13 @@ function clean(html) {
       else if (n.nodeType === 1 && !['SCRIPT', 'STYLE'].includes(n.tagName)) {
         // tarayıcı üstü çiziliyi <strike> olarak üretir
         const inner = walk(n), tag = n.tagName === 'STRIKE' ? 'S' : n.tagName, t = tag.toLowerCase();
-        if (!OK_TAGS.has(tag)) out += inner;
+        if (n.tagName === 'SPAN' || n.tagName === 'FONT') {
+          // yalnız renk, vurgu, yazı tipi ve boyut kalır
+          const css = STYLE_PROPS.map(p => [p, n.style.getPropertyValue(p) || (p === 'color' && n.getAttribute('color')) || (p === 'font-family' && n.getAttribute('face'))])
+            .filter(([, v]) => v && v !== 'transparent' && v !== 'inherit' && v !== 'initial').map(([p, v]) => p + ':' + v).join(';');
+          out += css && inner ? `<span style="${esc(css)}">${inner}</span>` : inner;
+        }
+        else if (!OK_TAGS.has(tag)) out += inner;
         else if (t === 'br') out += '<br>';
         else if (t === 'a') {
           const h = n.getAttribute('href') || '';

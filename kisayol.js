@@ -4,7 +4,7 @@ const Keys = {
   list: [
     ['Sayfa', [['Ara', 'Ctrl+K ya da Ctrl+P'], ['Yeni sayfa', 'Ctrl+Alt+N'], ['Geri / ileri git', 'Alt+← / Alt+→'], ['Üst sayfaya çık', 'Ctrl+Shift+U'],
       ['Kenar çubuğu', 'Ctrl+\\'], ['Açık / koyu', 'Ctrl+Shift+L'], ['Yapay zekâ', 'Ctrl+J'], ['Eşitle', 'Ctrl+S'], ['Bu liste', 'F1']]],
-    ['Yazı', [['Kalın / italik / altı çizili', 'Ctrl+B / I / U'], ['Üstü çizili', 'Ctrl+Shift+S'], ['Kod', 'Ctrl+E'], ['Bağlantı (yazı seçiliyken)', 'Ctrl+K'], ['Yorum', 'Ctrl+Shift+M'], ['Geri al / yinele', 'Ctrl+Z / Ctrl+Y']]],
+    ['Yazı', [['Kalın / italik / altı çizili', 'Ctrl+B / I / U'], ['Üstü çizili', 'Ctrl+Shift+S'], ['Yazıyı büyüt / küçült', 'Ctrl+Shift+> / <'], ['Vurgula', 'Ctrl+Shift+H'], ['Kod', 'Ctrl+E'], ['Bağlantı (yazı seçiliyken)', 'Ctrl+K'], ['Yorum', 'Ctrl+Shift+M'], ['Geri al / yinele', 'Ctrl+Z / Ctrl+Y']]],
     ['Blok', [['Metin, Başlık 1-3', 'Ctrl+Shift+0 … 3'], ['Yapılacak, madde, numara', 'Ctrl+Shift+4, 5, 6'], ['Açılır liste, kod, alt sayfa', 'Ctrl+Shift+7, 8, 9'],
       ['Blok menüsü', 'Ctrl+/'], ['Bloğu seç', 'Esc'], ['Seçimi gezdir / uzat', '↑ ↓ / Shift+↑ ↓'], ['Kopyala, kes, yapıştır', 'Ctrl+C, X, V'], ['Çoğalt', 'Ctrl+D'],
       ['Taşı', 'Ctrl+Shift+↑ ↓'], ['Girinti', 'Tab / Shift+Tab'], ['İşaretle, aç, sayfaya gir', 'Ctrl+Enter'], ['Bütün açılır listeler', 'Ctrl+Alt+T'], ['Her şeyi seç', 'Ctrl+A, Ctrl+A']]],
