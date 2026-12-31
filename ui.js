@@ -95,6 +95,7 @@ const UI = {
       ['⤓ Markdown içe aktar', () => $('#importBtn').click()],
       ['⤒ Yedek al', () => $('#exportBtn').click()],
       '-',
+      ['Klavye kısayolları', () => Keys.help(), { icon: 'type', note: 'F1' }],
       [Sync.signedIn ? '⎋ Çıkış yap' : 'Google ile giriş yap', () => $('#account').click(), Sync.signedIn ? { note: ls.get('email') || '' } : { icon: 'cloud' }]
     ]);
   },

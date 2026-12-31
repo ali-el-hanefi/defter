@@ -347,3 +347,9 @@ h1#title.rtl{font-family:Amiri,serif;letter-spacing:0;line-height:1.5;margin-inl
 .bolunmus #status span{display:none}
 #undoBtn:disabled,#redoBtn:disabled{opacity:.3;cursor:default}
 @media (max-width:420px){#redoBtn:disabled{display:none}}
+.row.t-hr,.row.t-toc,.row.t-image img{cursor:pointer}
+.row.t-hr hr{margin-block:10px}
+.keys{max-height:56vh;overflow:auto}
+.keys h4{margin:12px 0 4px;font-size:13px;color:var(--dim)}
+.keys p{display:flex;justify-content:space-between;gap:12px;margin:0;padding:4px 0;font-size:14px}
+.keys kbd{font:12px/1.6 inherit;font-family:inherit;text-align:end;white-space:pre-wrap;color:var(--dim)}

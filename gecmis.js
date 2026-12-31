@@ -71,11 +71,14 @@ const Undo = {
 };
 window.Undo = Undo;
 
+// her yeni tuş ya da dokunuş yeni adımdır (hızlı tuşta zamanlayıcı geç kalabiliyor)
+for (const t of ['keydown', 'pointerdown']) addEventListener(t, () => Undo.h.forEach(e => e.tick = false), true);
+
 // metin kutuları (arama, yapay zekâ, hücre) kendi geri almasını kullanır
 const ownUndo = t => t?.closest?.('textarea, select, input:not([type=checkbox])') || $('#dlg').open;
 addEventListener('keydown', e => {
   if (!(e.ctrlKey || e.metaKey) || e.altKey || ownUndo(e.target)) return;
-  const k = e.key.toLowerCase(), back = k === 'z' && !e.shiftKey, fwd = (k === 'z' && e.shiftKey) || k === 'y';
+  const k = keyOf(e), back = k === 'z' && !e.shiftKey, fwd = (k === 'z' && e.shiftKey) || k === 'y';
   if (!back && !fwd) return;
   e.preventDefault(); e.stopPropagation();
   Undo.step(back);

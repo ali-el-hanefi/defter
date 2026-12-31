@@ -82,8 +82,9 @@ function clean(html) {
     for (const n of node.childNodes) {
       if (n.nodeType === 3) out += esc(n.nodeValue);
       else if (n.nodeType === 1 && !['SCRIPT', 'STYLE'].includes(n.tagName)) {
-        const inner = walk(n), t = n.tagName.toLowerCase();
-        if (!OK_TAGS.has(n.tagName)) out += inner;
+        // tarayıcı üstü çiziliyi <strike> olarak üretir
+        const inner = walk(n), tag = n.tagName === 'STRIKE' ? 'S' : n.tagName, t = tag.toLowerCase();
+        if (!OK_TAGS.has(tag)) out += inner;
         else if (t === 'br') out += '<br>';
         else if (t === 'a') {
           const h = n.getAttribute('href') || '';
@@ -102,4 +103,7 @@ function textOf(html) {
   return new DOMParser().parseFromString('<body>' + clean(html).replace(/<br>/g, '\n'), 'text/html').body.textContent;
 }
 // Arapça aramada hareke ve tatvil dikkate alınmaz
-const fold = s => (s || '').toLocaleLowerCase('tr').replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '');
+// Ctrl+harf: klavye Arapçadayken e.key Arapça harf olur; o zaman tuşun yeri esas alınır
+const keyOf = e => /^[a-z0-9]$/i.test(e.key) ? e.key.toLowerCase() : /^Key[A-Z]$/.test(e.code) ? e.code[3].toLowerCase() : e.key.toLowerCase();
+const fold = s => (s || '').toLocaleLowerCase('tr').replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640\u200B]/g, '')
+  .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');

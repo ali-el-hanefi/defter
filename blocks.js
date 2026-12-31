@@ -291,7 +291,7 @@ file(b) {
       btn('←', keep(sel => sel.forEach(x => x.indent = Math.max(0, (x.indent || 0) - 1)))),
       btn('✨', () => AI.menu($('#selbar'), list())),
       btn('Satırları birleştir', () => { const l = list(); Editor.selected.clear(); Multi.join(l); }),
-      btn('Kopyala', () => navigator.clipboard.writeText(toMarkdown({ icon: '', title: '', blocks: list() }).replace(/^#\s+Başlıksız\n\n/, '')).then(() => toast('Kopyalandı'))),
+      btn('Kopyala', () => Clip.copy(list().map(x => structuredClone(x)))),
       btn('Sil', () => Editor.removeMany(list())),
       btn('✕', () => Editor.render(Editor.page)));
   }

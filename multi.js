@@ -77,12 +77,8 @@ const Multi = {
     return keep;
   },
   copy(e) {
-    const mark = b => ({ bul: '- ', num: '1. ', todo: b.checked ? '[x] ' : '[ ] ', quote: '' }[b.type] || '');
-    const p = this.picked(), list = p.map(x => x.c ? { ...structuredClone(x.b), html: x.mid } : structuredClone(x.b));
-    e.clipboardData.setData('text/plain', p.map(x => '    '.repeat(x.b.indent || 0) + mark(x.b) + (x.c ? textOf(x.mid) : textOf(toMarkdown({ icon: '', title: '', blocks: [x.b] }).split('\n\n').slice(1).join('\n\n')).trim())).join('\n'));
-    e.clipboardData.setData('text/html', p.filter(x => x.c).map(x => { const t = { h1: 'h1', h2: 'h2', h3: 'h3', quote: 'blockquote' }[x.b.type] || 'p'; return `<${t} dir="auto">${mark(x.b)}${x.mid}</${t}>`; }).join(''));
-    e.clipboardData.setData('application/x-defter', JSON.stringify(list));
-    e.preventDefault();
+    const p = this.picked();
+    Clip.put(e, p.map(x => x.c ? { ...structuredClone(x.b), html: x.mid } : structuredClone(x.b)));
   },
   // kalın, italik gibi biçimler her satıra ayrı uygulanır
   format(cmd) {
@@ -229,7 +225,7 @@ document.addEventListener('pointerup', () => {
 document.addEventListener('click', e => { if (Date.now() - (Multi.dragged || 0) < 80) { e.stopPropagation(); e.preventDefault(); } }, true);
 
 document.addEventListener('keydown', e => {
-  const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+  const mod = e.ctrlKey || e.metaKey, k = keyOf(e);
   if (!Multi.on) {
     if (mod && !e.shiftKey && k === 'z' && Multi.last && Multi.last.stamp === Multi.last.page.updated && Multi.undo()) e.preventDefault();
     return;
@@ -274,3 +270,78 @@ document.addEventListener('paste', e => {
   const b = Multi.remove();
   if (b) Editor.paste(e, b, Editor.rowOf(b.id).querySelector('.content'));
 });
+
+/* Blok kopyalama: yazısı olmayan bloklar (çizgi, tablo, resim, sayfa bağlantısı) da panoya gider. */
+const Clip = {
+  plain(b) {
+    const mark = { bul: '- ', num: '1. ', todo: b.checked ? '[x] ' : '[ ] ' }[b.type];
+    const body = isText(b) ? (mark || '') + textOf(b.html) : toMarkdown({ icon: '', title: '', blocks: [b] }).split('\n\n').slice(1).join('\n\n').trim();
+    return '    '.repeat(b.indent || 0) + body;
+  },
+  html(b) {
+    if (b.type === 'hr') return '<hr>';
+    if (b.rows) return '<table>' + b.rows.map(r => '<tr>' + r.map(c => `<td dir="auto">${clean(c)}</td>`).join('') + '</tr>').join('') + '</table>';
+    if (!isText(b)) return `<p dir="auto">${esc(this.plain(b))}</p>`;
+    const t = { h1: 'h1', h2: 'h2', h3: 'h3', quote: 'blockquote', code: 'pre' }[b.type] || 'p';
+    const mark = { bul: '• ', num: '1. ', todo: b.checked ? '☑ ' : '☐ ' }[b.type] || '';
+    return `<${t} dir="auto">${mark}${clean(b.html)}</${t}>`;
+  },
+  put(e, list) {
+    e.clipboardData.setData('text/plain', list.map(b => this.plain(b)).join('\n'));
+    e.clipboardData.setData('text/html', list.map(b => this.html(b)).join(''));
+    e.clipboardData.setData('application/x-defter', JSON.stringify(list));
+    e.preventDefault();
+  },
+  // düğme ve menüden kopyalama
+  copy(list) {
+    const once = e => { e.stopImmediatePropagation(); this.put(e, list); };
+    addEventListener('copy', once, { capture: true, once: true });
+    document.execCommand('copy');
+    removeEventListener('copy', once, true);
+    toast(list.length > 1 ? list.length + ' satır kopyalandı' : 'Kopyalandı');
+  },
+  selected: () => Editor.page ? Editor.page.blocks.filter(b => Editor.selected.has(b.id)) : [],
+  // seçili bloklara klavye: yazı alanında değilken
+  free: e => Editor.selected.size && !Multi.on && !$('#dlg').open && !e.target.closest?.('input,textarea,[contenteditable=true]'),
+  only(b) {
+    document.activeElement?.blur?.();
+    Editor.selected.clear();
+    getSelection().removeAllRanges();
+    Blocks.toggleSelect(b);
+  },
+  drop() {
+    Editor.selected.clear();
+    document.querySelectorAll('#blocks > .row.selected').forEach(r => r.classList.remove('selected'));
+    Blocks.selectionBar();
+  }
+};
+window.Clip = Clip;
+document.addEventListener('copy', e => { if (Clip.free(e)) Clip.put(e, Clip.selected()); });
+document.addEventListener('cut', e => { if (Clip.free(e)) { const l = Clip.selected(); Clip.put(e, l); Editor.removeMany(l); } });
+document.addEventListener('paste', e => {
+  if (!Clip.free(e)) return;
+  let list;
+  try { list = JSON.parse(e.clipboardData.getData('application/x-defter')); } catch {}
+  list ||= fromMarkdown(e.clipboardData.getData('text/plain').replace(/\r/g, ''));
+  if (!list.length) return;
+  e.preventDefault();
+  const at = Editor.page.blocks.indexOf(Clip.selected().at(-1)) + 1;
+  Editor.page.blocks.splice(at, 0, ...Clip.fresh(list));
+  Editor.render(Editor.page); Editor.save();
+});
+Clip.fresh = list => list.map(x => ({ ...x, id: uid(), g: undefined, type: x.type === 'sub' || x.type === 'db' ? 'link' : x.type, html: clean(x.html || ''), ...(x.rows ? { rows: x.rows.map(r => r.map(clean)) } : {}) }));
+document.addEventListener('keydown', e => {
+  if (!Clip.free(e) || e.ctrlKey || e.metaKey) return;
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); Editor.removeMany(Clip.selected()); }
+  else if (e.key === 'Escape') Clip.drop();
+});
+// çizgiye, resme, içindekilere tıklamak o bloğu seçer
+document.addEventListener('click', e => {
+  const row = e.target.closest?.('#blocks > .row');
+  if (!row || e.target.closest('.handle,button,a') || !(row.matches('.t-hr, .t-toc') || (row.matches('.t-image') && e.target.matches('img')))) return;
+  const b = Editor.page.blocks.find(x => x.id === row.dataset.id);
+  if (b) Clip.only(b);
+});
+document.addEventListener('pointerdown', e => {
+  if (Editor.selected.size && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.target.closest('.row.selected,.handle,#selbar,#pop,dialog,#toast,header')) Clip.drop();
+}, true);

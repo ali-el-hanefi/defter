@@ -1,13 +1,13 @@
 'use strict';
 // tür, ad, simge, açıklama
 const TYPES = [
-  ['p', 'Metin', 'type', 'Düz yazı'], ['h1', 'Başlık 1', 'heading-1', 'Büyük bölüm başlığı'], ['h2', 'Başlık 2', 'heading-2', 'Orta boy başlık'], ['h3', 'Başlık 3', 'heading-3', 'Küçük başlık'],
-  ['bul', 'Madde listesi', 'list', 'İşaretli liste'], ['num', 'Numaralı liste', 'list-ordered', 'Sıralı liste'], ['todo', 'Yapılacak', 'list-todo', 'Tiklenebilir iş'],
-  ['quote', 'Alıntı', 'quote', 'İbare veya söz'], ['callout', 'Not kutusu', 'lightbulb', 'Öne çıkan not'], ['code', 'Kod', 'code', 'Kod parçası'],
+  ['p', 'Metin', 'type', 'Düz yazı'], ['h1', 'Başlık 1', 'heading-1', 'Büyük bölüm başlığı · # + boşluk'], ['h2', 'Başlık 2', 'heading-2', 'Orta boy başlık · ## + boşluk'], ['h3', 'Başlık 3', 'heading-3', 'Küçük başlık · ### + boşluk'],
+  ['bul', 'Madde listesi', 'list', 'İşaretli liste · - + boşluk'], ['num', 'Numaralı liste', 'list-ordered', 'Sıralı liste · 1. + boşluk'], ['todo', 'Yapılacak', 'list-todo', 'Tiklenebilir iş · [] + boşluk'],
+  ['quote', 'Alıntı', 'quote', 'İbare veya söz · > + boşluk'], ['callout', 'Not kutusu', 'lightbulb', 'Öne çıkan not'], ['code', 'Kod', 'code', 'Kod parçası · ``` yazın'],
   ['toggle', 'Açılır liste', 'circle-chevron-down', 'İçini gizler, açınca gösterir'], ['table', 'Tablo', 'table-2', 'Basit tablo'], ['columns', 'Sütunlar', 'columns-2', 'Yan yana metin'],
   ['image', 'Resim', 'image', 'Cihazından yükle'], ['file', 'Dosya', 'paperclip', 'Ses, video, PDF veya başka dosya'], ['link', 'Sayfa bağlantısı', 'arrow-up-right', 'Var olan bir sayfaya git'],
   ['toc', 'İçindekiler', 'list', 'Başlıklardan oluşan dizin'],
-  ['hr', 'Ayırıcı', 'minus', 'Bölümleri ayıran çizgi'], ['sub', 'Alt sayfa', 'file-text', 'Bu sayfanın içinde yeni sayfa'], ['db', 'Veritabanı', 'square-kanban', 'Tablo, pano ve takvim']
+  ['hr', 'Ayırıcı', 'minus', 'Bölümleri ayıran çizgi · --- yazın'], ['sub', 'Alt sayfa', 'file-text', 'Bu sayfanın içinde yeni sayfa'], ['db', 'Veritabanı', 'square-kanban', 'Tablo, pano ve takvim']
 ];
 const TEXT = ['p', 'h1', 'h2', 'h3', 'bul', 'num', 'todo', 'quote', 'callout', 'code', 'toggle'];
 const isText = b => TEXT.includes(b.type);
@@ -218,6 +218,7 @@ const Editor = {
   },
   input(b, c) {
     if (!c.textContent && !c.querySelector('br + br')) c.innerHTML = '';
+    if (b.type !== 'code') this.marks(c);
     b.html = clean(c.innerHTML);
     const text = c.textContent.replace(/\u00a0/g, ' ');
     // başlık, alıntı vb. kısayolları madde içinde de çalışır
@@ -232,6 +233,21 @@ const Editor = {
     if (/^\/[^\s/]{0,20}$/.test(text)) this.slash(b, c, text.slice(1));
     else if (!Blocks.mention(b, c)) closePop();
     this.save();
+  },
+  marks(c) {
+    const s = getSelection(), n = s.anchorNode;
+    if (!s.isCollapsed || n?.nodeType !== 3 || !c.contains(n) || elementOf(n).closest('code')) return;
+    const head = n.data.slice(0, s.anchorOffset);
+    for (const [re, tag, cmd] of [[/\*\*([^*]+)\*\*$/u, 'b', 'bold'], [/(?<![*\p{L}\p{N}])\*([^*\s](?:[^*]*[^*\s])?)\*$/u, 'i', 'italic'], [/`([^`]+)`$/u, 'code'], [/(?<![~\p{L}\p{N}])~([^~\s](?:[^~]*[^~\s])?)~$/u, 's', 'strikeThrough']]) {
+      const m = head.match(re);
+      if (!m) continue;
+      const r = document.createRange(), node = el(tag, { textContent: m[1] }), after = document.createTextNode('\u200B');
+      r.setStart(n, m.index); r.setEnd(n, s.anchorOffset); r.deleteContents();
+      r.insertNode(node); node.after(after);
+      s.collapse(after, 1);
+      if (cmd && document.queryCommandState(cmd)) document.execCommand(cmd); // devamı düz yazılsın
+      return;
+    }
   },
   convert(b, type, html) {
     if (html !== undefined) b.html = html;
@@ -271,7 +287,7 @@ const Editor = {
       items[i].scrollIntoView({ block: 'nearest' });
       return;
     }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+    if ((e.ctrlKey || e.metaKey) && keyOf(e) === 'a') {
       const s = getSelection();
       if (!c.textContent || s.toString().trim().length >= c.innerText.trim().length) { e.preventDefault(); e.stopPropagation(); return Multi.all(); }
       return;
@@ -321,7 +337,7 @@ const Editor = {
 const own = e.clipboardData.getData('application/x-defter');
     if (own && b.type !== 'code') {
       try {
-        const list = JSON.parse(own).map(x => ({ ...x, id: uid(), g: undefined, type: x.type === 'sub' ? 'link' : x.type, html: clean(x.html || '') }));
+        const list = Clip.fresh(JSON.parse(own));
         if (list.length > 1 || !isText(list[0])) return this.pasteBlocks(b, c, list);
       } catch {}
     }
@@ -375,19 +391,20 @@ const own = e.clipboardData.getData('application/x-defter');
   },
   blockMenu(b, anchor) {
     const items = [
-      ['↑ Yukarı taşı', () => this.move(b, -1)],
-      ['↓ Aşağı taşı', () => this.move(b, 1)],
-      ['→ Girintile', () => this.indent(b, 1)],
-      ['← Girintiyi azalt', () => this.indent(b, -1)],
+      ['↑ Yukarı taşı', () => this.move(b, -1), { note: 'Ctrl+Shift+↑' }],
+      ['↓ Aşağı taşı', () => this.move(b, 1), { note: 'Ctrl+Shift+↓' }],
+      ['→ Girintile', () => this.indent(b, 1), { note: 'Tab' }],
+      ['← Girintiyi azalt', () => this.indent(b, -1), { note: 'Shift+Tab' }],
       ...(this.index(b) > 0 ? [['Üsttekinin yanına al', () => this.beside(b, this.page.blocks[this.index(b) - 1], true), { icon: 'columns-2' }]] : []),
       ...(b.g ? [['Kendi satırına al', () => { delete b.g; this.render(this.page); this.save(); }, { icon: 'list' }]] : []),
       ['＋ Altına satır', () => this.after(b, 'p')],
       '-',
-      ['☑ Seç', () => Blocks.toggleSelect(b)],
+      ['☑ Seç', () => Blocks.toggleSelect(b), { note: 'Esc' }],
       ['✨ Yapay zekâya sor', () => AI.menu(this.rowOf(b.id), this.group(b))],
       ['💬 Yorum ekle', () => Extras.comment(b)],
       ['⏰ Hatırlat', () => Extras.remind(textOf(b.html) || this.page.title)],
-      ['⧉ Çoğalt', () => { this.insert(this.index(b) + this.group(b).length, { ...structuredClone(b), id: uid() }); this.save(); }],
+      ['Kopyala', () => Clip.copy(this.group(b).map(x => structuredClone(x))), { icon: 'copy', note: 'Ctrl+C' }],
+      ['⧉ Çoğalt', () => { this.insert(this.index(b) + this.group(b).length, { ...structuredClone(b), id: uid() }); this.save(); }, { note: 'Ctrl+D' }],
       '-',
       ['🗑 Sil', () => this.removeMany(this.group(b))]
     ];

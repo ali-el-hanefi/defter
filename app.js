@@ -312,10 +312,9 @@ $('#account').onclick = async () => {
 
 document.addEventListener('keydown', e => {
   const mod = e.ctrlKey || e.metaKey;
-  if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); Search.open(); }
-  else if (mod && e.key.toLowerCase() === 'j') { e.preventDefault(); AI.panel(); }
+  if (mod && keyOf(e) === 'j') { e.preventDefault(); AI.panel(); }
   else if (mod && e.altKey && e.code === 'KeyN') { e.preventDefault(); newPage(); }
-  else if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); Sync.run(); }
+  else if (mod && !e.shiftKey && keyOf(e) === 's') { e.preventDefault(); Sync.run(); }
   else if (e.key === 'Escape') { closePop(); document.body.classList.remove('nav'); }
 });
 document.addEventListener('pointerdown', e => { if (!e.target.closest('#pop, .handle, #more, #icon, #trashBtn, #setBtn, #newPage, .opens, #selbar')) closePop(); });
