@@ -27,7 +27,7 @@ const Files = {
     if (!this.remote.has(id)) await Sync.run();
     const driveId = this.remote.get(id);
     if (!driveId) return null;
-    const blob = await (await Sync.api(`https://www.googleapis.com/drive/v3/files/${driveId}?alt=media`)).blob();
+    const blob = await (await Sync.api(`https://www.googleapis.com/drive/v3/files/${driveId}?alt=media`, { wait: 600000 })).blob();
     await Store.req('files', 'readwrite', s => s.put({ id, blob, synced: true }));
     return blob;
   },
@@ -50,7 +50,7 @@ const Files = {
           method: 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8' },
           body: JSON.stringify({ name: 'blob-' + id, parents: ['appDataFolder'] })
         });
-        const done = await (await Sync.api(start.headers.get('Location'), { method: 'PUT', body: rec.blob })).json();
+        const done = await (await Sync.api(start.headers.get('Location'), { method: 'PUT', body: rec.blob, wait: 600000 })).json();
         this.remote.set(id, done.id);
       }
       await Store.req('files', 'readwrite', s => s.put({ ...rec, synced: true }));

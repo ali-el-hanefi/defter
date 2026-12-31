@@ -50,13 +50,43 @@ const Sync = {
       }).requestAccessToken({ prompt: '' });
     });
   },
+  // Süre sınırı ve yeniden deneme: tek bir takılan ya da hata veren istek eşitlemeyi kilitlemesin.
+  // Yeni dosya açan istek (POST) yalnız "yavaşla" yanıtında yinelenir, yoksa dosya iki kez oluşur.
   async api(url, opt = {}) {
-    const token = this.token;
-    if (!token) throw Object.assign(new Error('oturum'), { auth: true });
-    const r = await fetch(url, { ...opt, headers: { ...opt.headers, Authorization: 'Bearer ' + token } });
-    if (r.status === 401) { ls.set('token', null); throw Object.assign(new Error('oturum'), { auth: true }); }
-    if (!r.ok) throw new Error('Drive hatası ' + r.status);
-    return r;
+    const { wait = 30000, ...init } = opt, again = init.method !== 'POST';
+    for (let i = 0;; i++) {
+      const token = this.token;
+      if (!token) throw Object.assign(new Error('oturum'), { auth: true });
+      const stop = new AbortController(), timer = setTimeout(() => stop.abort(), wait);
+      let r, body;
+      try {
+        r = await fetch(url, { ...init, signal: stop.signal, headers: { ...init.headers, Authorization: 'Bearer ' + token } });
+        body = await r.blob(); // yanıtın gövdesi de süre sınırının içinde
+      } catch (e) {
+        if (!again || i >= 2 || !navigator.onLine) throw e;
+        continue;
+      } finally { clearTimeout(timer); }
+      if (r.status === 401) { ls.set('token', null); throw Object.assign(new Error('oturum'), { auth: true }); }
+      if (r.ok) return new Response(r.status === 204 ? null : body, { status: r.status, headers: r.headers });
+      const slow = r.status === 429 || (r.status === 403 && /ratelimit/i.test(await body.text()));
+      if (i >= 4 || !(slow || (again && r.status >= 500))) throw new Error('Drive hatası ' + r.status);
+      await new Promise(ok => setTimeout(ok, 500 * 2 ** i + Math.random() * 500));
+    }
+  },
+  // Aynı anda 8 istek. Biri başarısız olursa ötekiler sürer; kaç tanesinin kaldığını döndürür.
+  async pool(items, label, fn) {
+    let next = 0, done = 0, failed = 0, fatal = null;
+    await Promise.all(Array.from({ length: Math.min(8, items.length) }, async () => {
+      while (!fatal && next < items.length) {
+        try { await fn(items[next++]); }
+        catch (e) { if (e.auth || !navigator.onLine) fatal = e; else { console.warn(e); failed++; } }
+        done++;
+        const out = $('#status span');
+        if (out && items.length > 3) out.textContent = `${label} ${done}/${items.length}`;
+      }
+    }));
+    if (fatal) throw fatal;
+    return failed;
   },
   async list() {
     const files = [];
@@ -129,14 +159,20 @@ const Sync = {
         const remote = await this.list();
         const seen = new Set();
         Files.remote = new Map(remote.filter(f => f.name.startsWith('blob-')).map(f => [f.name.slice(5), f.id]));
-        await Files.push();
+        const want = [];
         for (const f of remote) {
           if (!f.name.endsWith('.json')) continue;
           const id = f.name.replace(/\.json$/, '');
           seen.add(id);
-          if (Store.pages[id]?.rev === f.md5Checksum) { Store.pages[id].fileId = f.id; continue; }
+          if (Store.pages[id]?.rev === f.md5Checksum) Store.pages[id].fileId = f.id;
+          else want.push([id, f]);
+        }
+        const many = want.length > 20;
+        if (many) toast(`${want.length} sayfa indiriliyor. Bitene kadar Defter açık kalsın.`);
+        let drawn = Date.now();
+        let failed = await this.pool(want, 'İndiriliyor', async ([id, f]) => {
           const data = await (await this.api(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`)).json();
-          if (data.id !== id || !Array.isArray(data.blocks)) continue;
+          if (data.id !== id || !Array.isArray(data.blocks)) return;
           const local = Store.pages[id]; // indirme sırasında yazılmış olabilir
           if (local?.dirty && !local.deleted && !data.deleted &&
               Sync.content(local) !== Sync.content(data)) {
@@ -146,12 +182,23 @@ const Sync = {
           }
           if (local?.dirty) Store.write(Object.assign(local, { fileId: f.id, rev: f.md5Checksum }));
           else { Store.write({ ...data, fileId: f.id, rev: f.md5Checksum, dirty: false }); changed = true; }
-        }
+          // inen sayfalar hepsini beklemeden görünsün
+          if (many && Date.now() - drawn > 1500) {
+            drawn = Date.now();
+            if (!current || Store.pages[current.id] !== current) refresh(); else drawTreeSoon();
+          }
+        });
         if (this.unpack()) changed = true;
+        try { await Files.push(); }
+        catch (e) { if (e.auth) throw e; console.warn(e); failed++; }
+        const send = [];
         for (const p of Object.values(Store.pages)) {
           if (p.fileId && !seen.has(p.id)) { delete p.fileId; delete p.rev; p.dirty = true; }
-          if (p.dirty) await this.upload(p);
+          if (p.dirty) send.push(p);
         }
+        failed += await this.pool(send, 'Gönderiliyor', p => this.upload(p));
+        if (failed) throw new Error(`${failed} öge eşitlenemedi`);
+        if (many) toast('Eşitleme tamamlandı');
         setStatus('ok');
       } catch (e) {
         console.warn(e);
