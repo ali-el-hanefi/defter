@@ -102,7 +102,7 @@ const Sync = {
   },
   content(p) { return JSON.stringify([p.title, p.blocks, p.props || null, p.db || null, p.comments || null]); },
   payload(p) {
-    const { dirty, rev, fileId, ...data } = p;
+    const { dirty, rev, fileId, base, ...data } = p;
     return JSON.stringify(data);
   },
   async upload(p) {
@@ -110,6 +110,10 @@ const Sync = {
     const base = 'https://www.googleapis.com/upload/drive/v3/files';
     let res;
     if (p.fileId) {
+      if (p.rev) {
+        const now = await (await this.api(`https://www.googleapis.com/drive/v3/files/${p.fileId}?fields=md5Checksum`)).json();
+        if (now.md5Checksum && now.md5Checksum !== p.rev) { this.again = true; return; } // sonraki turda birleşir
+      }
       res = await this.api(`${base}/${p.fileId}?uploadType=media&fields=id,md5Checksum`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body });
     } else {
       const sep = 'defter' + uid();
@@ -125,6 +129,7 @@ const Sync = {
     if (!cur) return;
     Object.assign(cur, { fileId: j.id, rev: j.md5Checksum });
     if (cur.updated === stamp) cur.dirty = false; // yükleme sırasında yazıldıysa kirli kalır
+    cur.base = Merge.sig(JSON.parse(body));
     Store.write(cur);
   },
   // Köprüden gelen raporun ham metnini (md) bloklara çevirir. Kimlikler sayfadan türetilir,
@@ -145,6 +150,16 @@ const Sync = {
     }
     return any;
   },
+  // açık sayfa güncellendiyse hemen yeniden çizilir ki yazı eski kopyaya gitmesin
+  put(p) {
+    Store.write(p);
+    if (current?.id !== p.id || p.deleted) return;
+    const c = document.activeElement?.closest?.('#blocks > .row > .content'), sel = getSelection();
+    const spot = c && sel.rangeCount && [c.closest('.row').dataset.id, Fmt.offset(c, sel.focusNode, sel.focusOffset)];
+    redraw();
+    const next = spot && Editor.rowOf(spot[0])?.querySelector(':scope > .content');
+    if (next) Fmt.select(next, spot[1], spot[1]);
+  },
   // Aynı anda tek eşitleme çalışır
   run() {
     if (this.running) { this.again = true; return this.running; }
@@ -164,8 +179,10 @@ const Sync = {
           if (!f.name.endsWith('.json')) continue;
           const id = f.name.replace(/\.json$/, '');
           seen.add(id);
-          if (Store.pages[id]?.rev === f.md5Checksum) Store.pages[id].fileId = f.id;
-          else want.push([id, f]);
+          const have = Store.pages[id];
+          if (have?.rev !== f.md5Checksum) { want.push([id, f]); continue; }
+          have.fileId = f.id;
+          if (!have.dirty && !have.base) { have.base = Merge.sig(JSON.parse(this.payload(have))); Store.write(have); }
         }
         const many = want.length > 20;
         if (many) toast(`${want.length} sayfa indiriliyor. Bitene kadar Defter açık kalsın.`);
@@ -174,14 +191,16 @@ const Sync = {
           const data = await (await this.api(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`)).json();
           if (data.id !== id || !Array.isArray(data.blocks)) return;
           const local = Store.pages[id]; // indirme sırasında yazılmış olabilir
-          if (local?.dirty && !local.deleted && !data.deleted &&
-              Sync.content(local) !== Sync.content(data)) {
-            // iki cihazda da değişmiş: hiçbirini kaybetme
-            Store.touch({ ...data, id: uid(), title: (data.title || 'Başlıksız') + ' (diğer cihazdaki sürüm)' });
-            changed = true;
-          }
-          if (local?.dirty) Store.write(Object.assign(local, { fileId: f.id, rev: f.md5Checksum }));
-          else { Store.write({ ...data, fileId: f.id, rev: f.md5Checksum, dirty: false }); changed = true; }
+          const stamp = { fileId: f.id, rev: f.md5Checksum, base: Merge.sig(data) };
+          if (local?.dirty) {
+            // iki cihazda da değişmiş: tek sayfada birleştir
+            const { page, clash } = Merge.pages(local, data);
+            if (clash || !local.base) await Merge.keep(local);
+            const dirty = Merge.stable(JSON.parse(this.payload({ ...page, updated: 0 }))) !== Merge.stable({ ...data, updated: 0 });
+            this.put({ ...page, ...stamp, dirty });
+            if (clash) toast(`"${page.title || 'Başlıksız'}": aynı satır iki cihazda değişmiş, ikisi de alt alta duruyor.`);
+          } else this.put({ ...data, ...stamp, dirty: false });
+          changed = true;
           // inen sayfalar hepsini beklemeden görünsün
           if (many && Date.now() - drawn > 1500) {
             drawn = Date.now();

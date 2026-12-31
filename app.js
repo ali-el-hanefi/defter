@@ -84,6 +84,7 @@ function show(p) {
     Editor.render(p);
     Extras.footer(p);
     window.Undo?.watch(p);
+    if (fresh && window.Merge?.original(p)) toast('Bu, eski bir eşitlemeden kalan kopya.', 'Asıl sayfayla birleştir', () => Merge.copy(p));
     if (fresh) { $('#page').scrollTop = 0; UI.enter($('.paper')); }
   }
   drawCrumbs();

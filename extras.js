@@ -141,6 +141,7 @@ const Extras = {
       '-',
       ['＋ Alt sayfa', () => newPage(p.id)],
       ['Bölünmüş satırları birleştir', () => Wrap.page(), { icon: 'list' }],
+      ...(Merge.original(p) ? [['⧉ Asıl sayfayla birleştir', () => Merge.copy(p)]] : []),
       ['⧉ Sayfayı çoğalt', () => go(this.copyTree(p, p.parent, { title: p.title + ' (kopya)' }).id)],
       ['↪ Taşı', () => pagePicker(anchor, t => { p.parent = t.id; Store.touch(p); redraw(); }, t => !subtree(p).includes(t) && !t.db)],
       ['⇱ En üste taşı', () => { p.parent = null; Store.touch(p); redraw(); }],
