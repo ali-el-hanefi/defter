@@ -83,6 +83,7 @@ function show(p) {
     $('#dbmain').replaceChildren(...(p.db ? [DB.view(p)] : []));
     Editor.render(p);
     Extras.footer(p);
+    window.Undo?.watch(p);
     if (fresh) { $('#page').scrollTop = 0; UI.enter($('.paper')); }
   }
   drawCrumbs();
@@ -169,10 +170,12 @@ function deletePage(p) {
   const all = subtree(p);
   all.forEach(x => { x.deleted = true; Store.touch(x); });
   go(p.parent); route();
-  toast(all.length > 1 ? `${all.length} sayfa çöpe taşındı` : 'Sayfa çöpe taşındı', 'Geri al', () => {
+  const restore = () => {
     all.forEach(x => { const c = Store.pages[x.id]; c.deleted = false; Store.touch(c); });
     go(p.id); route();
-  });
+  };
+  if (window.Undo) { Undo.gone = restore; Undo.buttons(); }
+  toast(all.length > 1 ? `${all.length} sayfa çöpe taşındı` : 'Sayfa çöpe taşındı', 'Geri al', () => { Undo.gone = null; restore(); });
 }
 function download(name, text) {
   if (Native.android) return Native.save(new Blob([text], { type: /html$/.test(name) ? 'text/html' : 'text/markdown' }), name);

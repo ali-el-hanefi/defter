@@ -345,3 +345,5 @@ h1#title.rtl{font-family:Amiri,serif;letter-spacing:0;line-height:1.5;margin-inl
   :focus-visible{outline-color:#4f9c7a}
 }
 .bolunmus #status span{display:none}
+#undoBtn:disabled,#redoBtn:disabled{opacity:.3;cursor:default}
+@media (max-width:420px){#redoBtn:disabled{display:none}}

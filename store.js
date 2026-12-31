@@ -53,6 +53,7 @@ const Store = {
     p.updated = Math.max(Date.now(), (p.updated || 0) + 1);
     p.dirty = true;
     this.write(p);
+    window.Undo?.note(p);
     window.onLocalChange && onLocalChange();
   },
   create(parent = null, extra = {}) {
