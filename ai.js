@@ -40,37 +40,59 @@ const AI = {
       })());
   },
 
-  // akışlı yanıt: her parça geldikçe onText(tümü) çağrılır
-  async ask(contents, onText, signal, model = this.model) {
-    const res = await fetch(AI_BASE + encodeURIComponent(model) + ':streamGenerateContent?alt=sse', {
-      method: 'POST', signal,
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': this.key },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: AI_SYSTEM }] }, contents })
-    });
-    if (!res.ok) {
-      // yoğunlukta hafif modele düş
-      if ([429, 503].includes(res.status) && model !== 'gemini-flash-lite-latest') return this.ask(contents, onText, signal, 'gemini-flash-lite-latest');
-      const msg = (await res.json().catch(() => null))?.error?.message || '';
-      throw new Error(res.status === 429 ? 'Ücretsiz kota doldu, biraz sonra dene' : `Gemini hatası ${res.status}. ${msg.slice(0, 160)}`);
-    }
-    const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
-    let buf = '', out = '';
-    const take = line => {
-      if (!line.startsWith('data:')) return;
-      const j = JSON.parse(line.slice(5));
+  // akışlı yanıt: her parça geldikçe onText(tümü) çağrılır.
+  // Düşünme düzeyi "low" istenir (hız için). Yanıt 60 sn gelmezse hafif modelle, akışsız bir kez daha denenir.
+  wait: 60000,
+  async ask(contents, onText, signal, model = this.model, opt = {}) {
+    const stop = new AbortController(), cancel = () => stop.abort();
+    if (signal?.aborted) cancel(); else signal?.addEventListener('abort', cancel, { once: true });
+    let late = false, timer;
+    const beat = () => { clearTimeout(timer); timer = setTimeout(() => { late = true; stop.abort(); }, this.wait); };
+    let out = '';
+    const read = j => {
       for (const p of j.candidates?.[0]?.content?.parts || []) if (p.text && !p.thought) out += p.text;
       onText?.(out);
     };
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      const lines = (buf += value).split(/\r?\n/);
-      buf = lines.pop();
-      lines.forEach(take);
+    try {
+      beat();
+      const res = await fetch(AI_BASE + encodeURIComponent(model) + (opt.plain ? ':generateContent' : ':streamGenerateContent?alt=sse'), {
+        method: 'POST', signal: stop.signal,
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': this.key },
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: AI_SYSTEM }] }, contents, ...(opt.bare ? {} : { generationConfig: { thinkingConfig: { thinkingLevel: 'low' } } }) })
+      });
+      if (!res.ok) {
+        const msg = (await res.json().catch(() => null))?.error?.message || '';
+        // düşünme ayarını tanımayan model: ayarsız yinele
+        if (res.status === 400 && !opt.bare && /think/i.test(msg)) return await this.ask(contents, onText, signal, model, { ...opt, bare: true });
+        // yoğunlukta hafif modele düş
+        if ([429, 503].includes(res.status) && model !== 'gemini-flash-lite-latest') return await this.ask(contents, onText, signal, 'gemini-flash-lite-latest', opt);
+        throw new Error(res.status === 429 ? 'Ücretsiz kota doldu, biraz sonra dene' : `Gemini hatası ${res.status}. ${msg.slice(0, 160)}`);
+      }
+      if (opt.plain) read(await res.json());
+      else {
+        const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+        let buf = '';
+        const take = line => { if (line.startsWith('data:')) read(JSON.parse(line.slice(5))); };
+        for (;;) {
+          beat();
+          const { value, done } = await reader.read();
+          if (done) break;
+          const lines = (buf += value).split(/\r?\n/);
+          buf = lines.pop();
+          lines.forEach(take);
+        }
+        take(buf);
+      }
+      if (!out) throw new Error('Gemini boş yanıt döndürdü');
+      return out;
+    } catch (e) {
+      if (!late) throw e.name === 'TypeError' ? new Error('Gemini\'ye ulaşılamadı. İnternet bağlantısını kontrol edin.') : e;
+      if (!opt.plain) return this.ask(contents, onText, signal, 'gemini-flash-lite-latest', { ...opt, plain: true });
+      throw new Error('Gemini yanıt vermedi. Biraz sonra yeniden deneyin.');
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', cancel);
     }
-    take(buf);
-    if (!out) throw new Error('Gemini boş yanıt döndürdü');
-    return out;
   },
   one(prompt, onText, signal) { return this.ask([{ role: 'user', parts: [{ text: prompt }] }], onText, signal); },
 
@@ -190,6 +212,10 @@ const AI = {
       log.append(mine, reply);
       log.scrollTop = log.scrollHeight;
       this.busy = new AbortController();
+      const t0 = Date.now(), tick = setInterval(() => {
+        if (reply.firstElementChild || !reply.textContent.startsWith('Düşünüyor')) return clearInterval(tick);
+        reply.textContent = `Düşünüyor… ${Math.round((Date.now() - t0) / 1000)} sn`;
+      }, 1000);
       try {
         const contents = [...this.history.slice(-8), { role: 'user', parts: [{ text: `Aşağıdaki notlar bağlamdır. Cevap notlarda yoksa bunu söyle; genel bilgi verirsen ayırt et. Kullandığın sayfanın adını belirt.\n${ctx.text}\n\nSoru: ${q}` }] }];
         const text = await this.ask(contents, t => { this.render(reply, t); log.scrollTop = log.scrollHeight; }, this.busy.signal);
@@ -203,6 +229,7 @@ const AI = {
           el('button', { textContent: 'Yeni sayfa yap', onclick: () => go(Store.create(null, { title: q.slice(0, 60), blocks: fromMarkdown(text) }).id) })),
           el('small', { textContent: 'Gönderilen sayfalar: ' + (ctx.pages.map(p => p.title || 'Başlıksız').join(', ') || 'yok') }));
       } catch (e) { if (e.name !== 'AbortError') reply.textContent = e.message; }
+      clearInterval(tick);
       this.busy = null;
     };
     input.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !matchMedia('(pointer:coarse)').matches) { e.preventDefault(); send(); } };
